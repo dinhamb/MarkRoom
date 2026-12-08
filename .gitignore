@@ -1,3 +1,5 @@
 node_modules/
-*.png
+.wrangler/
 .DS_Store
+# built by npm run build (Cloudflare runs it on every deploy)
+public/play/index.html
