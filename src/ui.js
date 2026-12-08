@@ -948,7 +948,16 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
+function openLinkedDrill(hash) {
+  if (hash === '#drills') { showDrills(); return true; }
+  const match = /^#drill=([a-z]+)$/.exec(hash);
+  const def = match && DRILLS.find(d => d.id === match[1]);
+  if (!def) return false;
+  startDrill(def);
+  return true;
+}
 newDemo();
+openLinkedDrill(window.location.hash);
 requestAnimationFrame(loop);
 window.__overlap = { get race() { return race; }, setRace(r) { race = r; }, restart() { startRace(); }, results() { showResults(); }, startRace, openProtest, settings, cam, get mode() { return mode; } };
 })();
