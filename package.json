@@ -3,7 +3,7 @@
   "private": true,
   "description": "Browser simulator for sailboat racing rules and tactics",
   "scripts": {
-    "build": "python3 tools/build.py",
+    "build": "node tools/build.js",
     "test": "node tests/jtest.js tests/protests/*.json",
     "sweep": "node tests/jsweep.js 30 hard"
   }
