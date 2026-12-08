@@ -35,7 +35,7 @@ jobs:
         run: |
           f=public/play/index.html
           test -s "$f"
-          if grep -qE '/\*(SIM|UI)\*/' "$f"; then echo "::error::$f still contains a build placeholder"; exit 1; fi
+          if grep -qE '/\*(SIM|UI|ANALYTICS)\*/' "$f"; then echo "::error::$f still contains a build placeholder"; exit 1; fi
           node -e "const h=require('fs').readFileSync('$f','utf8');for(const s of h.match(/<script[^>]*>([\s\S]*?)<\/script>/g)||[]){const b=s.replace(/^<script[^>]*>|<\/script>$/g,'');if(b.trim())new Function(b)}" 
           echo "OK: $(wc -c < "$f") bytes"
 

@@ -2,6 +2,19 @@
 'use strict';
 const S = window.SIM, DEG = Math.PI / 180;
 const $ = id => document.getElementById(id);
+// Analytics is deliberately best effort; state lives outside the race engine.
+const analytics = window.MarkRoomAnalytics;
+function track(event, details) { try { analytics?.track(event, details); } catch {} }
+let analyticsRace = null, analyticsDrill = null;
+function raceData(r) { return { course: r.course.shape, difficulty: settings.difficulty, fleet: r.boats.length, rules: r.rules }; }
+function newAttempt() { try { return analytics?.attempt() || null; } catch { return null; } }
+function elapsed(a) { return Math.min(86400, Math.max(0, Math.round((performance.now()-a.started)/1000))); }
+function completeRace(r) {
+  const a=analyticsRace;
+  if(!a || a.race!==r || a.completed || !r.boats[0].finished) return;
+  a.completed=true;
+  track('race_complete',{...a.data,attempt:a.id,duration:elapsed(a),outcome:r.boats[0].dsq?'disqualified':'finished'});
+}
 const cv = $('cv'), ctx = cv.getContext('2d');
 let VW = 0, VH = 0, DPR = 1;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
@@ -380,7 +393,7 @@ function doPenalty() { const me = meB(); if (!me || paused) return;
   if (!me.penalties.length && S.acceptPenalty(race, me)) { toast('<b>Penalty accepted</b>Doing your turns now. That settles the protest.', 'good', 3500); }
   if (!S.startPenalty(race, me)) toast(me.pen && me.pen.auto ? 'Already turning' : 'No penalty owed', '', 1500); }
 function doProtest() { const me = meB(); if (!me || paused) return; const res = S.playerProtest(race, me);
-  if (res.ok) { toast(`<b>“Protest!”</b>${esc(res.msg)}`, res.msg.includes('accepts') ? 'good' : '', 5000); horn(); bubble(0, 'Protest!'); } else toast(esc(res.msg), '', 3000); }
+  if (res.ok) { track('protest_lodged'); toast(`<b>“Protest!”</b>${esc(res.msg)}`, res.msg.includes('accepts') ? 'good' : '', 5000); horn(); bubble(0, 'Protest!'); } else toast(esc(res.msg), '', 3000); }
 function doAction() {
   const me = meB(); if (!me || paused || !actNow) return;
   if (actNow.kind === 'hail') { const opt = actNow.opt, res = S.playerHail(race, me, opt); bubble(0, opt.label); beep(700, 0.08, 0.04); hailSeen = null;
@@ -501,7 +514,7 @@ function drillIntro(def) {
   $('drillBody').innerHTML = `<h2>${esc(def.title)}</h2><div class="note">${esc(def.rules)}</div><p>${esc(def.goal)}</p>`;
   $('drillBtns').innerHTML = '<button class="btn pri" id="bDgo">Go</button><button class="btn" id="bDlist">All drills</button>';
   $('drillCard').hidden = false;
-  $('bDgo').onclick = () => { $('drillCard').hidden = true; paused = false; setRaceUi(true); };
+  $('bDgo').onclick = () => { $('drillCard').hidden = true; paused = false; setRaceUi(true); const id=newAttempt(); analyticsDrill=id?{id,started:performance.now(),race}:null; if(id)track('drill_start',{drill:def.id,attempt:id}); };
   $('bDlist').onclick = () => { $('drillCard').hidden = true; showDrills(); };
 }
 function drillTick() {
@@ -518,6 +531,7 @@ function drillTick() {
   else if (r.t - def.t > def.limit) res = { ok: false, msg: def.lose && def.id === 'luff' ? def.lose : def.lose && me.leg >= 3 ? def.lose : def.timeout };
   if (!res) return;
   r.drillOver = true; paused = true;
+  if(analyticsDrill?.race===r) { track('drill_complete',{drill:def.id,attempt:analyticsDrill.id,duration:elapsed(analyticsDrill),outcome:res.ok?'passed':'failed'}); analyticsDrill=null; }
   if (res.ok) { drillDone[def.id] = true; store.set('drills', drillDone); }
   const i = DRILLS.indexOf(def), next = DRILLS[i + 1];
   $('drillBody').innerHTML = `<h2>${res.ok ? 'Nailed it' : 'Not this time'}</h2><div class="note">${esc(def.title)} · ${esc(def.rules)}</div><p>${esc(res.msg)}</p>${!res.ok ? `<p class="note">${esc(def.win)}</p>` : ''}`;
@@ -650,11 +664,12 @@ function hearBtn(inc, hidden) {
 }
 function startHearing(inc) {
   let h = inc.hearing; if (!h) { try { h = JURY.hear(race, inc); } catch (e) { toast('<b>The jury couldn\'t rebuild this one</b>' + esc(e.message), 'bad', 4000); return; } }
-  rp.hr = { inc, h, step: 0, disp: false }; showFinding();
+  rp.hr = { inc, h, step: 0, disp: false }; track('hearing_start'); showFinding();
 }
 function showFinding() {
   const hr = rp.hr, h = hr.h, n = h.findings.length, f = h.findings[hr.step], inc = hr.inc, B = i => race.boats[i].name;
   const binding = inc.status === 'hail', last = hr.step === n - 1;
+  if(last && !hr.analyticsComplete){ hr.analyticsComplete=true; track('hearing_complete'); }
   const parties = h.ids.map(B).join(' v ');
   let body = '';
   if (hr.step === 0) body += `<div class="hint">${binding ? 'The jury goes through the facts from the recorded tracks, then decides.' : `Not a hearing (${inc.status === 'turns' || inc.status === 'umpire' ? 'a penalty was taken' : 'no one protested'}), but this is how the jury would see it.`} ${h.findings.some(x => x.dispute) ? 'Tap Dispute on any finding you think is wrong.' : ''}</div>`;
@@ -739,6 +754,7 @@ function statusText(x) {
   return 'No one protested.';
 }
 function appeal(inc) {
+  track('protest_export'); // export requested; no incident data is sent
   const r = race, t0 = inc.t - 10, t1 = inc.t + 2, rd = v => Math.round(v * 100) / 100;
   const data = {
     app: 'overlap', v: 2, seed: r.seed, speed: settings.speed, difficulty: settings.difficulty,
@@ -764,6 +780,7 @@ function startRace() {
   try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; }
   race = S.createRace({ bots: settings.bots, difficulty: settings.difficulty, rules: settings.rules, flag: settings.flag, course: settings.course, kites: settings.kites !== 'off' });
   if (window.JURY) race.judge = JURY.hear;
+  const aid=newAttempt(); analyticsRace=aid?{id:aid,race,started:performance.now(),data:raceData(race),completed:false}:null; if(aid)track('race_start',{...analyticsRace.data,attempt:aid});
   mode = 'race'; paused = false; evIdx = 0; finishSeenAt = null; resultsShown = false; flashes.length = 0; steerIn = 0;
   ['menu', 'help', 'pauseMenu', 'results'].forEach(id => $(id).hidden = true); $('protest').hidden = true; $('toasts').innerHTML = '';
   setRaceUi(true);
@@ -832,7 +849,7 @@ act('bResume', () => pause(false));
 act('bZin', () => cam.zm = S.clamp(cam.zm * 1.35, 0.3, 3.5));
 act('bZout', () => cam.zm = S.clamp(cam.zm / 1.35, 0.3, 3.5));
 act('bStart', startRace);
-act('bRestart', startRace); act('bAgain', startRace);
+act('bRestart', () => { track('race_restart'); startRace(); }); act('bAgain', () => { track('race_restart'); startRace(); });
 act('bMenu1', toMenu); act('bMenu2', toMenu); act('bDrills', showDrills); act('bDback', () => { $('drills').hidden = true; toMenu(); });
 act('bHelp', () => { $('help').hidden = false; }); act('bHelp2', () => { $('help').hidden = false; });
 act('bHelpClose', () => { $('help').hidden = true; });
@@ -902,7 +919,7 @@ function loop(now) {
       handleEvents();
       if (race.t < 0) { const c = Math.ceil(-race.t); if (c !== lastCount) { lastCount = c; if (c === 30 || c === 10 || c <= 5) beep(c <= 5 ? 880 : 660, 0.12, 0.05); } }
       if (race.drill) drillTick();
-      if (me.finished && finishSeenAt == null && !race.drill) finishSeenAt = now;
+      if (me.finished && finishSeenAt == null && !race.drill) { finishSeenAt = now; completeRace(race); }
       if (finishSeenAt != null && !resultsShown && now - finishSeenAt > 2500) showResults();
       if (resultsShown && now - lastHud > 1000 && !$('results').hidden) showResults();
       if (now - lastHud > 100) { lastHud = now; updateHud(); }
