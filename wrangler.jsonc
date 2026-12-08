@@ -1,7 +1,14 @@
 {
   "name": "markroom",
   "compatibility_date": "2026-12-01",
+  // Wrangler runs this before every deploy and preview, so the game is built even where the
+  // dashboard has no build command (non-production branch builds).
+  "build": {
+    "command": "node tools/build.js"
+  },
   "assets": {
     "directory": "./public"
-  }
+  },
+  // Branch builds run `npx wrangler preview`, which needs this block (even empty).
+  "previews": {}
 }
