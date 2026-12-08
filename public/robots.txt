@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://markroom.com.au/sitemap.xml

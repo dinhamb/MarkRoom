@@ -746,7 +746,7 @@ function appeal(inc) {
     boats: r.boats.map(b => b.name), fields: 'x,y,heading,speed_ms,flags(1 turning,2 owes,4 returning,8 finished,16 tacking)',
     frames: r.frames.filter(f => f.t >= t0 && f.t <= t1).map(f => ({ t: rd(f.t), W: rd(f.W), b: f.b.map(q => [rd(q[0]), rd(q[1]), rd(q[2]), rd(q[3]), q[4]]) }))
   };
-  const txt = 'Overlap protest — I think this ruling is wrong because: \n\n```json\n' + JSON.stringify(data) + '\n```';
+  const txt = 'MarkRoom protest — I think this ruling is wrong because: \n\n```json\n' + JSON.stringify(data) + '\n```';
   const done = () => toast('<b>Protest copied</b>Paste it to Claude with a line on why the ruling is wrong.', 'good', 5000);
   const fallback = () => { $('appealTxt').value = txt; $('appealBox').hidden = false; };
   try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (e) { fallback(); }

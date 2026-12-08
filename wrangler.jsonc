@@ -1,7 +1,13 @@
 {
   "name": "markroom",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    // run the worker on every request so non-canonical hosts (previews, workers.dev) get noindex
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
   }
 }

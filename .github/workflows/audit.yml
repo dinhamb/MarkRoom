@@ -1,0 +1,30 @@
+name: Production audit
+
+# Checks the live site: status codes, redirects, canonical URLs, robots.txt and sitemap.xml, the IndexNow key,
+# preview protection, DNSSEC and the analytics beacon. Run it by hand after a release, and weekly as a guard.
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: A preview deployment URL to check (optional)
+        required: false
+  schedule:
+    - cron: '17 21 * * 0'   # Mondays 07:17 Brisbane
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/audit.js
+        env:
+          INDEX_NOW: ${{ secrets.INDEX_NOW }}
+          PREVIEW_URL: ${{ inputs.preview_url }}
