@@ -7,7 +7,7 @@ if (!commit) { try { commit = execSync('git rev-parse HEAD', { cwd: root, stdio:
 // split/join rather than replace(): the sources contain "$" sequences that replace() would interpret
 const html = src('template.html')
   .split('<head>').join(`<head>\n<meta name="markroom-build" content="${commit.replace(/[^0-9a-zA-Z]/g, '')}">`)
-  .split('/*SIM*/').join(src('sim.js') + '\n' + src('jury.js')).split('/*UI*/').join(src('ui.js'));
+  .split('/*SIM*/').join(src('sim.js') + '\n' + src('jury.js')).split('/*ANALYTICS*/').join(fs.readFileSync(path.join(root, 'public/analytics.js'), 'utf8')).split('/*UI*/').join(src('ui.js'));
 const out = path.join(root, 'public', 'play', 'index.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);

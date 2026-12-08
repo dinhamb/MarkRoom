@@ -4,7 +4,7 @@ Guidance for anyone, human or agent, changing MarkRoom. Read this before opening
 
 ## What this is
 
-MarkRoom (https://markroom.com.au) is a browser game for learning the Racing Rules of Sailing 2025–2028. Players race bots, protest fouls and defend their case in a protest hearing rebuilt from the recorded tracks. The game is one self-contained HTML page with no runtime dependencies, no accounts and no backend.
+MarkRoom (https://markroom.com.au) is a browser game for learning the Racing Rules of Sailing 2025–2028. Players race bots, protest fouls and defend their case in a protest hearing rebuilt from the recorded tracks. The game is one self-contained HTML page with no runtime dependencies, no accounts; gameplay is client-side, with a separate optional analytics backend.
 
 ## Architecture
 
@@ -73,7 +73,7 @@ When a protest export (the JSON a player copies from the game) shows a wrong rul
 
 ## Things not to break
 
-- The game stays a single self-contained page: no CDNs, web fonts, trackers or runtime dependencies. Cloudflare Web Analytics is the only analytics.
+- The game stays a single self-contained page: no CDNs, web fonts, trackers or runtime dependencies. Cloudflare Web Analytics measures aggregate site traffic. Optional first-party gameplay analytics are permitted through public/analytics.js and worker/analytics.mjs only; no third-party trackers. See docs/analytics.md.
 - Saved settings and drill progress live in `localStorage` under the `overlap.` prefix, and protest exports carry `"app": "overlap"`. Both predate the MarkRoom name. Keep them, or players lose their progress and old exports stop loading in the test harness.
 - The game must stay playable on a phone in portrait.
 - Avoid new dependencies. If one is truly needed, pin it exactly and explain why in the pull request.

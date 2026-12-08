@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node tools/build.js",
-    "test": "node tests/regress.js && node tests/smoke.js",
+    "test": "node tests/regress.js && node tests/smoke.js && node --test tests/analytics.test.mjs",
     "test:update": "node tests/regress.js --update",
     "sweep": "node tests/jsweep.js 30 hard",
     "deploy:check": "wrangler deploy --dry-run"
