@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Overlap — racing rules sim</title>
+<style>
+:root{--bg:#07131d;--panel:rgba(9,22,33,.86);--panel2:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--txt:#eaf2f7;--mute:#97adbd;--acc:#ffd23f;--red:#ff6161;--grn:#3ddc97;--amb:#ffb347;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;display:block}
+[hidden]{display:none!important}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(var(--st) + 8px) calc(var(--sr) + 12px) 0 calc(var(--sl) + 12px);pointer-events:none;background:linear-gradient(rgba(4,14,22,.75),rgba(4,14,22,0));padding-bottom:18px}
+.r1{display:flex;align-items:center;gap:10px}
+#clock{font-weight:700;font-size:26px;line-height:1;min-width:76px}
+#leg{flex:1;font-weight:600;font-size:13px;line-height:1.2;color:#d9e6ef}
+#pos{font-weight:800;font-size:22px;line-height:1}
+#pos small{font-size:13px;color:var(--mute);font-weight:600}
+.r2{margin-top:5px;font-size:12.5px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
+.r2 b{color:var(--txt);font-weight:600}
+.lift{color:var(--grn)!important}.head{color:var(--red)!important}
+#topbtns{position:fixed;right:calc(var(--sr) + 10px);top:calc(var(--st) + 70px);display:flex;flex-direction:column;gap:7px;z-index:2}
+.ib{width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
+#toasts{position:fixed;left:12px;right:60px;top:calc(var(--st) + 74px);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:2}
+.toast{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:10px;padding:7px 10px;font-size:12.5px;max-width:420px;animation:tin .2s ease-out}
+.toast.bad{border-left-color:var(--red)}.toast.good{border-left-color:var(--grn)}.toast.gun{border-left-color:var(--acc);font-weight:700;font-size:15px}
+.toast b{display:block;font-size:13px;margin-bottom:1px}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#penBanner{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 150px);background:rgba(120,18,24,.92);border:1px solid #ff8a8a55;border-radius:12px;padding:8px 12px;font-size:13px;text-align:center;pointer-events:none}
+/* controls */
+#controls{position:fixed;left:0;right:0;bottom:0;padding:0 calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px);z-index:2}
+.small{display:flex;gap:8px;margin-bottom:8px}
+.small button{flex:1;min-width:0;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:600;padding:0 2px}
+.small{gap:6px!important}
+.small button{height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05}
+.small button b{font-size:13.5px;font-weight:700}.small button small{font-size:9.5px;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#bLuff.on{background:rgba(255,210,63,.18);border-color:var(--acc)}#bLuff.back{background:rgba(255,97,97,.2);border-color:#ff6161}
+#drillList{display:flex;flex-direction:column;gap:8px;margin:12px 0}.drl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);text-align:left}.drl b{font-size:14.5px}.drl span{font-size:12px;color:var(--mute)}
+#drillBtns{flex-wrap:wrap}#drillBody p{font-size:14px;line-height:1.45}
+#debrief{margin-top:12px;font-size:12.5px;line-height:1.45;color:#d3e0ea}#debrief h3{font-size:14px;margin:6px 0}#debrief p{margin:4px 0}#debrief .tips{background:rgba(255,210,63,.08);border-left:3px solid var(--acc);padding:4px 8px;border-radius:6px;margin-bottom:8px}
+#bLuff.kite{background:rgba(70,200,140,.16);border-color:rgba(70,200,140,.7)}
+#bAuto.on{background:rgba(70,200,140,.16);border-color:rgba(70,200,140,.7)}
+#bAct.off{opacity:.45}#bAct.hail{background:rgba(255,210,63,.2);border-color:var(--acc);animation:pulse 1s infinite}
+#bAct.owed{background:rgba(255,97,97,.22);border-color:#ff6161;animation:pulse 1s infinite}#bAct.prot{background:rgba(107,140,255,.16);border-color:#6b8cff}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+.big{display:flex;gap:8px}
+.big button{height:74px;border-radius:18px;background:var(--panel);border:1px solid var(--line);font-size:28px}
+#bL,#bR{flex:1}
+#bL.on,#bR.on{background:#1d4561}
+#bTack{flex:1.25;font-size:17px;font-weight:800;letter-spacing:.04em;background:var(--acc);color:#14212b;border:0}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,97,97,.25)}}
+/* overlays */
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,10,16,.5);padding:calc(var(--st) + 12px) calc(var(--sr) + 12px) calc(var(--sb) + 12px) calc(var(--sl) + 12px);z-index:5}
+.card{width:min(460px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--panel);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:20px}
+h1{margin:0;font-size:34px;letter-spacing:-.02em}
+h2{margin:0 0 10px;font-size:20px}
+h3{margin:16px 0 6px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.tag{color:var(--mute);margin:4px 0 16px}
+.lbl{font-size:12px;color:var(--mute);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.seg{display:flex;background:var(--panel2);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;height:36px;border-radius:9px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--acc);color:#14212b}
+.tg{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tg span small{display:block;color:var(--mute);font-size:12px}
+.sw{width:46px;height:28px;border-radius:14px;background:#33485a;position:relative;flex:none;transition:.15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--grn)}.sw.on::after{left:21px}
+.btn{display:block;width:100%;height:50px;border-radius:14px;font-weight:700;font-size:16px;margin-top:10px;background:var(--panel2);border:1px solid var(--line)}
+.btn.pri{background:var(--acc);color:#14212b;border:0}
+.row{display:flex;gap:8px}.row .btn{flex:1}
+.rules p{margin:6px 0;color:#d3e0ea;font-size:13.5px}
+.rules b{color:var(--txt)}
+.rn{display:inline-block;min-width:38px;padding:1px 6px;margin-right:6px;border-radius:6px;background:#1d4561;color:#bfe3ff;font-weight:700;font-size:12px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{width:30px;font-weight:800}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
+.note{color:var(--mute);font-size:12px}
+.me td{background:rgba(255,210,63,.08)}
+.sum{margin:0 0 12px;color:#d3e0ea}
+/* protest room */
+#ptop{position:fixed;top:0;left:0;right:0;padding:calc(var(--st) + 8px) calc(var(--sr) + 12px) 8px calc(var(--sl) + 12px);display:flex;align-items:center;gap:10px;background:linear-gradient(rgba(4,14,22,.8),rgba(4,14,22,0));z-index:3}
+#ptop h2{margin:0;flex:1;font-size:17px}
+#pbot{position:fixed;left:0;right:0;bottom:0;padding:10px calc(var(--sr) + 12px) calc(var(--sb) + 10px) calc(var(--sl) + 12px);background:var(--panel);border-top:1px solid var(--line);z-index:3;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#pexp{min-height:64px;font-size:13px;color:#d3e0ea;margin-bottom:8px}
+#pexp b{color:var(--txt);font-size:14px}
+#pexp .how{color:var(--mute);font-size:12px;margin-top:3px}
+.tr{display:flex;align-items:center;gap:8px}
+.tr .ib{flex:none}
+#pslider{flex:1;accent-color:var(--acc);touch-action:none;height:30px}
+#ptime{font-size:12.5px;min-width:44px;text-align:right}
+#pcards{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:8px;padding-bottom:2px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.pc{flex:none;scroll-snap-align:start;min-width:0;width:150px;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--mute)}
+.pc b{display:block;color:var(--txt);font-size:12.5px;margin:2px 0}
+.pc.sel{border-color:var(--acc);background:rgba(255,210,63,.1)}
+.pc.mine{border-left:3px solid var(--red)}
+.pbtn{margin-top:8px;height:34px;padding:0 14px;border-radius:10px;background:rgba(255,97,97,.15);border:1px solid rgba(255,97,97,.5);font-size:12.5px;font-weight:700;color:#ffb3b3}
+#appealTxt{width:100%;height:180px;background:#06121b;color:#cfe;border:1px solid var(--line);border-radius:10px;font:11px ui-monospace,Menlo,monospace;padding:8px;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.empty{color:var(--mute);font-size:13px;padding:6px 0}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hbtns .pbtn{margin-top:0}
+.hbtn{height:34px;padding:0 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--txt)}
+.hbtn.pri{background:rgba(255,210,63,.16);border-color:rgba(255,210,63,.6);color:#ffe58a}
+.hbtn.dis{background:rgba(255,97,97,.12);border-color:rgba(255,97,97,.5);color:#ffb3b3}
+.hbtn:disabled{opacity:.4}
+.hhead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.hhead b{flex:none}.hhead .mute{color:var(--mute);font-size:12px;flex:1}
+.ib.sm{width:30px;height:30px;font-size:13px}
+#pexp .hint{color:var(--mute);font-size:12px;margin-bottom:4px}
+#pexp .hf{font-size:13.5px;line-height:1.4;color:#e6eef4}
+#pexp .hf.dec{color:#fff;background:rgba(255,210,63,.08);border-left:3px solid var(--acc);padding:6px 8px;border-radius:6px}
+#pexp .hresp{margin-top:6px;font-size:12.5px;line-height:1.4;color:#d3e0ea;background:rgba(62,99,221,.14);border-left:3px solid #6b8cff;padding:6px 8px;border-radius:6px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div class="r1"><div id="clock" class="mono">-1:00</div><div id="leg">Pre-start</div><div id="pos">–</div></div>
+  <div class="r2" id="r2"></div>
+</div>
+<div id="topbtns" hidden>
+  <button class="ib" id="bPause" aria-label="Pause">❚❚</button>
+  <button class="ib" id="bZin" aria-label="Zoom in">+</button>
+  <button class="ib" id="bZout" aria-label="Zoom out">−</button>
+</div>
+<div id="toasts"></div>
+<div id="penBanner" hidden></div>
+<div id="controls" hidden>
+  <div class="small"><button id="bLuff"><b>Luff</b><small>hold · longer backs</small></button><button id="bAuto"><b>Auto ↑</b><small>close-hauled</small></button><button id="bAct" class="off"><b>Protest</b><small>&nbsp;</small></button></div>
+  <div class="big"><button id="bL" aria-label="Steer left">◀</button><button id="bTack">TACK</button><button id="bR" aria-label="Steer right">▶</button></div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>Overlap</h1>
+    <div class="tag">A racing-rules and tactics simulator, in the spirit of SailX. Prototype.</div>
+    <div class="lbl">Rules</div>
+    <div class="seg" id="segRules"><button data-v="protest">Protests</button><button data-v="umpire">Umpired</button></div>
+    <div class="lbl">Course</div>
+    <div class="seg" id="segCourse"><button data-v="random">Mix</button><button data-v="WL">W-L</button><button data-v="gate">Gate</button><button data-v="offset">Offset</button><button data-v="triangle">Triangle</button></div>
+    <div class="lbl">Spinnaker</div>
+    <div class="seg" id="segKite"><button data-v="on">Asymmetric</button><button data-v="off">None</button></div>
+    <div class="lbl">Start flag</div>
+    <div class="seg" id="segFlag"><button data-v="random">Mix</button><button data-v="P">P</button><button data-v="I">I</button><button data-v="Z">Z</button><button data-v="U">U</button><button data-v="black">Black</button></div>
+    <div class="lbl">Fleet</div>
+    <div class="seg" id="segBots"><button data-v="3">3 bots</button><button data-v="5">5 bots</button><button data-v="7">7 bots</button></div>
+    <div class="lbl">Bots</div>
+    <div class="seg" id="segDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="pro">Pro</button></div>
+    <div class="lbl">Sim speed</div>
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="3">3×</button></div>
+    <div class="lbl">Helpers</div>
+    <div class="tg"><span>Rules helper<small>Who has right of way, live</small></span><div class="sw" data-k="helper"></div></div>
+    <div class="tg"><span>Laylines</span><div class="sw" data-k="laylines"></div></div>
+    <div class="tg"><span>Mark zones<small>3 boat-length circles</small></span><div class="sw" data-k="zones"></div></div>
+    <div class="tg"><span>Wind shadow<small>Dirty air behind each boat</small></span><div class="sw" data-k="shadows"></div></div>
+    <button class="btn pri" id="bStart">Start race</button>
+    <button class="btn" id="bDrills">Drills: practise the tricky situations</button>
+    <button class="btn" id="bHelp">How to play &amp; rules</button>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="card rules">
+    <h2>How to play</h2>
+    <p><b>Course.</b> 60-second start sequence, then beat to the windward mark (leave it to port), run to the leeward mark (to port), and beat back to finish through the start line.</p>
+    <p><b>Steering.</b> Hold ◀ ▶ to turn. The boat holds its angle to the wind when you let go, so wind shifts show up as lifts and headers. TACK tacks or gybes. AUTO snaps to the best angle for the leg (close-hauled on a beat, the best running angle on the run) and holds it until you steer.</p>
+    <p><b>Luff.</b> Hold LUFF to head up toward the wind and stall: your sail flaps and the boat slows, but you don't tack. Use it to hold your spot on the line or to luff a boat to windward (rule 16 still applies). Keep holding and you back the sails: the boat stops and starts going backwards, handy for holding a gap on the line. A boat moving astern by backing a sail keeps clear of everyone else (rule 22). Let go and the boat bears away to its previous angle and speeds up again.</p>
+    <p><b>The action button.</b> The third button changes with the moment. <b>PENALTY</b> when you owe turns or a bot has protested you. <b>Starboard!</b> or <b>Up! Up!</b> when a boat that has to keep clear of you is closing: bots that hear it give you more room. <b>Room!</b> when you're owed mark-room: most bots accept it, some argue. Otherwise it's <b>Protest</b>. Hails are recorded, and the jury mentions them at the hearing.</p>
+    <p><b>Keyboard.</b> ← → steer, Space tack/gybe, hold L to luff (longer to back the sails), ↑ close-hauled, ↓ best running angle, H the action button, P penalty, X protest, Esc pause.</p>
+    <p><b>Penalties.</b> Foul someone and you owe a two-turns penalty (rule 44.2): two turns in the same direction, each including one tack and one gybe. Touch a mark and you owe one turn. It's complete at your final tack or gybe, not after a full circle. Get clear of other boats, then tap PENALTY and the boat does the quickest penalty it can: it tries heading up or bearing away first, and coming out on your old angle or the best angle for the leg, and picks whichever loses least. You always come out on the tack you started on. Or do it yourself: tack and gybe, always turning the same way. If you finish with a penalty still owed, you're DSQ.</p>
+    <p><b>Protests or umpired.</b> In <b>Protests</b> (the default), nobody hands out penalties during the race. After an incident, a bot that thinks it was in the wrong takes its turns; if it thinks you were, it hails "Protest!" and you get a few seconds to take your turns with PENALTY, or you can defend it at the hearing. Tap PROTEST if a boat fouled you: if it agrees, it does turns; if not, it goes to the hearing. Hearings happen once both boats finish. The jury rebuilds the incident from the recorded tracks: who had to keep clear, when right of way changed, how long the other boat had to react, and whether a prompt turn would have kept her clear. The boat that broke a rule is disqualified unless it took a penalty, even if it was the one protesting (rule 64). In the protest room, tap <b>Attend the hearing</b> to step through the findings on the replay and dispute any you think are wrong; <b>Jury's view</b> does the same for incidents that never went to a hearing. If the decision goes against you, you get one appeal, on grounds the jury doesn't raise by itself: that the escape it found would have run you into another boat or the mark (so you had no room), or that you only broke the rule because another boat that had to keep clear of you forced your course (rule 43.1(b)). Most appeals fail; the tracks have to back you up. Bots misjudge sometimes; Pro bots never do. In <b>Umpired</b>, the engine penalises fouls on the spot.</p>
+    <p><b>Starting.</b> Over the line at the gun means OCS: dip back below the line before starting. Don't sail round the ends.</p>
+    <p><b>Wind.</b> Darker patches are puffs: more pressure and a slightly different direction, drifting down the course. Shifts travel down the course too, so what you see upwind is coming your way.</p>
+    <p><b>Tactics.</b> Tack on headers, sail toward pressure, stay out of the dirty air behind other boats, and use the line bias shown before the start.</p>
+    <p><b>Bots.</b> Each bot has its own favourite side of the course and its own margin on the layline, and picks its own spot on the start line, so the fleet spreads out. Hard and Pro bots read the puffs and shifts coming down the course. Pro bots also cover, lee-bow, and never misjudge a protest. Easier bots start worse, react to shifts later, and sometimes get a protest call wrong.</p>
+    <h3>Rules in the engine</h3>
+    <p><span class="rn">10</span>Opposite tacks: port keeps clear of starboard.</p>
+    <p><span class="rn">11</span>Same tack, overlapped: windward keeps clear.</p>
+    <p><span class="rn">12</span>Same tack, not overlapped: the boat clear astern keeps clear.</p>
+    <p><span class="rn">13</span>A boat that has passed head to wind keeps clear until she's close-hauled.</p>
+    <p><span class="rn">15</span>Gaining right of way (tacking in front, or overlapping to leeward) means you must first give room to keep clear.</p>
+    <p><span class="rn">16.1</span>A right-of-way boat that changes course must give room to keep clear.</p>
+    <p><span class="rn">17</span>Overlap to leeward from clear astern within two lengths, and you can't sail above proper course.</p>
+    <p><span class="rn">18.2</span>Mark-room is fixed when the first boat reaches the zone: the inside overlapped boat, or the boat clear ahead, is entitled. It switches off if the entitled boat passes head to wind or leaves the zone, and doesn't apply between opposite-tack boats on the beat.</p>
+    <p><span class="rn">18.3</span>Tack inside the zone and you must not foul a boat that's been on starboard since entering it.</p>
+    <p><span class="rn">22</span>Boats taking a penalty, returning to start, or moving astern by backing a sail keep clear of everyone else.</p>
+    <p><b>Shore and rule 20.</b> Some races have a shoreline down one side. You can't sail through it, and running aground stops you dead. If you're close-hauled and need to tack soon to avoid it, but a boat on the same tack is in the way, the action button offers <b>Room to tack!</b> The hailed boat must either tack as soon as possible, or reply <b>You tack!</b> and then give you room to tack and keep clear. Once she answers, you must tack as soon as possible. If a bot hails you, tack straight away or tap <b>You tack!</b>; doing neither breaks rule 20.</p>
+    <p><b>Spinnaker.</b> Boats carry an asymmetric kite. On runs and reaches the first button becomes <b>Hoist kite</b> / <b>Drop kite</b> (or press K). It takes about 4 seconds to hoist and 3 to drop, and you're a bit slow while the crew works. With it up you're much quicker on broad reaches, and your best running angle is hotter (about 140° off the wind instead of 152°), so you gybe through a bigger angle. It's no use above about 80°: head up with it still set and it collapses and you stop. Drop it in time to round the leeward mark, and expect a gybe with it up to cost a little more.</p>
+    <p><b>Courses.</b> Each race picks a course (or choose one in the menu). <b>W-L</b>: beat, run, beat to finish. <b>Gate</b>: the leeward mark is two marks; sail between them and round either one, so you pick which side to start the next beat on. <b>Offset</b>: a short reach to a second mark just past the windward mark, which spreads the fleet before the run. <b>Triangle</b>: two broad reaches via a wing mark, where rule 17 (proper course) matters. Marks show which way to round them: ↺ to port, ↻ to starboard.</p>
+    <p><b>Start flags.</b> Each race shows its flag before the start (choose one in the menu, or Mix). <b>P</b>: over at the gun, return and start. <b>I</b>: over the line or its extensions in the last minute, you must sail round an end. <b>Z</b>: in the triangle formed by the line and the windward mark in the last minute, 20% scoring penalty. <b>U</b>: same triangle, disqualified (UFD) unless there's a general recall. <b>Black</b>: disqualified (BFD) even after a general recall, and you sit out the restart. If too many boats are over to identify, there's a general recall and the committee usually hoists a tougher flag for the restart.</p>
+    <p><span class="rn">31</span>Touching a mark of the leg you are on (or a starting mark before you start) costs a one-turn penalty. Other marks, like the pin on the run, are just obstructions.</p>
+    <h3>What's simplified</h3>
+    <p>Fouls are judged on contact or a near-collision, or when a right-of-way bot has to swerve. "Proper course" is approximated by wind angle, and rule 16 by how sharply the right-of-way boat turned. Wind is a simple model: oscillating shifts, a slight bias across the course, and drifting puffs. This is a teaching prototype, not a jury.</p>
+    <button class="btn pri" id="bHelpClose">Got it</button>
+  </div>
+</div>
+
+<div id="pauseMenu" class="overlay" hidden>
+  <div class="card">
+    <h2>Paused</h2>
+    <div class="lbl">Today's conditions</div>
+    <div class="note" id="condTxt"></div>
+    <div class="note">Rules changes apply from the next race.</div>
+    <div class="lbl">Rules</div>
+    <div class="seg" id="segRules2"><button data-v="protest">Protests</button><button data-v="umpire">Umpired</button></div>
+    <div class="lbl">Sim speed</div>
+    <div class="seg" id="segSpeed2"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="3">3×</button></div>
+    <div class="lbl">Helpers</div>
+    <div class="tg"><span>Rules helper</span><div class="sw" data-k="helper"></div></div>
+    <div class="tg"><span>Laylines</span><div class="sw" data-k="laylines"></div></div>
+    <div class="tg"><span>Mark zones</span><div class="sw" data-k="zones"></div></div>
+    <div class="tg"><span>Wind shadow</span><div class="sw" data-k="shadows"></div></div>
+    <button class="btn pri" id="bResume">Resume</button>
+    <button class="btn" id="bProtest1">Protest room (incidents so far)</button>
+    <div class="row"><button class="btn" id="bRestart">Restart</button><button class="btn" id="bMenu1">Menu</button></div>
+    <button class="btn" id="bHelp2">Rules &amp; controls</button>
+  </div>
+</div>
+
+<div id="results" class="overlay" hidden>
+  <div class="card">
+    <h2 id="resTitle">Results</h2>
+    <p class="sum" id="resSum"></p>
+    <table id="resTable"></table>
+    <div id="debrief"></div>
+    <button class="btn pri" id="bProtest2">Protest room — replay incidents</button>
+    <div class="row"><button class="btn" id="bAgain">Race again</button><button class="btn" id="bMenu2">Menu</button></div>
+  </div>
+</div>
+
+<div id="drills" class="overlay" hidden>
+  <div class="card">
+    <h2>Drills</h2>
+    <div class="note">Short set pieces. Steady breeze, no current, one other boat. Each one ends as soon as you get it right, foul, or run out of time.</div>
+    <div id="drillList"></div>
+    <button class="btn" id="bDback">Back</button>
+  </div>
+</div>
+<div id="drillCard" class="overlay" hidden>
+  <div class="card"><div id="drillBody"></div><div class="row" id="drillBtns"></div></div>
+</div>
+<div id="protest" hidden>
+  <div id="ptop"><h2>Protest room</h2><button class="ib" id="bPclose" aria-label="Close">✕</button></div>
+  <div id="pbot">
+    <div id="pexp"></div>
+    <div class="tr">
+      <button class="ib" id="bPback" aria-label="Back 5 seconds">↺</button>
+      <button class="ib" id="bPplay" aria-label="Play">▶</button>
+      <button class="ib mono" id="bPspeed" style="font-size:13px">1×</button>
+      <input type="range" id="pslider" min="0" max="1000" value="0">
+      <span id="ptime" class="mono">0:00</span>
+    </div>
+    <div id="pcards"></div>
+  </div>
+</div>
+
+<div id="appealBox" class="overlay" hidden>
+  <div class="card">
+    <h2>Protest this ruling</h2>
+    <p class="note">Copying wasn't allowed here. Select all of this, copy it, and paste it to Claude with a line on why you think the ruling is wrong.</p>
+    <textarea id="appealTxt" readonly></textarea>
+    <button class="btn pri" id="bAppealClose">Done</button>
+  </div>
+</div>
+
+<script>
+/*SIM*/
+</script>
+<script>
+/*UI*/
+</script>
+</body>
+</html>
