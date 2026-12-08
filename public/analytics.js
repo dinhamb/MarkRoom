@@ -13,14 +13,14 @@ function track(event,details={}){try{
   fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,credentials:'same-origin',cache:'no-store'}).catch(()=>{});
   return true;
 }catch{return false}}
-function open(){if(opened||!enabled())return;opened=track(location.pathname==='/play/'?'game_open':'home_view');}
+function open(){if(opened||!enabled())return;const event=location.pathname==='/play/'?'game_open':location.pathname==='/'?'home_view':null;if(event)opened=track(event);}
 function sync(){document.querySelectorAll('[data-analytics-consent]').forEach(el=>{el.checked=enabled();el.disabled=!allowed();});}
 function consent(on){try{
  if(on&&allowed()){const existing=read();localStorage.setItem(key,JSON.stringify({consent:true,visitor:existing?.consent&&existing.visitor?existing.visitor:uuid()}));open();}
  else{localStorage.setItem(key,JSON.stringify({consent:false}));sessionStorage.removeItem(sidKey);opened=false;}
 }catch{}sync();}
 document.querySelectorAll('[data-analytics-consent]').forEach(el=>el.addEventListener('change',()=>consent(el.checked)));
-document.querySelectorAll('a[href="/play/"]').forEach(el=>el.addEventListener('click',()=>track('play_click')));
+if(location.pathname==='/')document.querySelectorAll('a[href="/play/"]').forEach(el=>el.addEventListener('click',()=>track('play_click')));
 window.addEventListener('storage',e=>{if(e.key===key){sync();if(!enabled())opened=false;else open();}});
 window.MarkRoomAnalytics={track,attempt(){try{return enabled()?uuid():null}catch{return null}}};
 sync();open();

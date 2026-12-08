@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {validate,analyticsRoute,report,prune} from '../worker/analytics.mjs';
+import {validate,analyticsRoute,report,prune,authorized} from '../worker/analytics.mjs';
 const origin='https://markroom.com.au', uuid=()=>crypto.randomUUID(),visitor=uuid(),session=uuid();
 const payload=(event,extra={})=>({id:uuid(),visitor,session,event,...extra});
 const post=(p,host=origin,headers={})=>new Request(host+'/api/events',{method:'POST',headers:{origin,'content-type':'application/json',...headers},body:JSON.stringify(p)});
@@ -17,6 +17,7 @@ test('strict allowlist and rejects data leakage',()=>{
  assert.equal(validate(payload('toString')),false);
  assert.equal(validate(payload('race_complete',{course:'WL',difficulty:'hard',fleet:6,rules:'protest',attempt:uuid(),duration:42,outcome:'finished'})),true);
  assert.equal(validate(payload('race_start',{course:'bad',difficulty:'hard',fleet:6,rules:'protest',attempt:uuid()})),false);
+ for(const course of ['WL','gate','offset','offsetgate','triangle'])assert.equal(validate(payload('race_start',{course,difficulty:'hard',fleet:6,rules:'protest',attempt:uuid()})),true);
 });
 test('production ingest dedupes, denies previews and cross-origin, honors privacy signals',async()=>{
  const d=db(),env={ANALYTICS_DB:d},p=payload('game_open');
@@ -41,4 +42,24 @@ test('matched race completion and day seven cohort, retention cleanup',async()=>
  // Prune relative to actual current time, independent of historical fixture.
  d.sqlite.prepare('INSERT INTO events(id,ts,visitor,session,event) VALUES(?,?,?,?,?)').run(uuid(),Date.now()-181*day,visitor,session,'home_view');
  await prune(env);assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events WHERE ts<?').get(Date.now()-180*day).n,0);
+});
+
+test('Access signature, audience, expiry and issuer checks',async(t)=>{
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const jwk=await crypto.subtle.exportKey('jwk',pair.publicKey);jwk.kid='test-key';
+ const team='test-team.cloudflareaccess.com',env={ACCESS_TEAM_DOMAIN:team,ACCESS_AUD:'test-audience'},iss='https://'+team;
+ t.mock.method(globalThis,'fetch',async(url)=>{assert.equal(url,iss+'/cdn-cgi/access/certs');return Response.json({keys:[jwk]})});
+ const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ async function jwt(extra={}){const msg=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({iss,aud:[env.ACCESS_AUD],exp:Date.now()/1000+60,...extra});const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(msg));return msg+'.'+Buffer.from(sig).toString('base64url')}
+ const req=token=>new Request(origin+'/admin/analytics',{headers:{'cf-access-jwt-assertion':token}});
+ const valid=await jwt();
+ assert.equal(await authorized(req(valid),env),true);
+ assert.equal(await authorized(req(await jwt({aud:['wrong']})),env),false);
+ assert.equal(await authorized(req(await jwt({iss:'https://wrong.cloudflareaccess.com'})),env),false);
+ assert.equal(await authorized(req(await jwt({exp:Date.now()/1000-1})),env),false);
+ const parts=valid.split('.');parts[2]=(parts[2][0]==='a'?'b':'a')+parts[2].slice(1);
+ assert.equal(await authorized(req(parts.join('.')),env),false);
+ const d=db();const r=await analyticsRoute(req(valid),{...env,ANALYTICS_DB:d});assert.equal(r.status,200);assert.match(await r.text(),/MarkRoom Product Intelligence/);
+ assert.match(r.headers.get('cache-control'),/no-store/);
+ const csv=await analyticsRoute(new Request(origin+'/admin/analytics.csv',{headers:{'cf-access-jwt-assertion':valid}}),{...env,ANALYTICS_DB:d});assert.equal(csv.status,200);assert.equal((await csv.text()).trim(),'day,event,events');
 });
