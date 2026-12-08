@@ -69,6 +69,8 @@ canvas{position:fixed;inset:0;display:block}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,10,16,.5);padding:calc(var(--st) + 12px) calc(var(--sr) + 12px) calc(var(--sb) + 12px) calc(var(--sl) + 12px);z-index:5}
 .card{width:min(460px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--panel);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:20px}
 h1{margin:0;font-size:34px;letter-spacing:-.02em}
+#menu h1{display:flex;align-items:center;gap:10px}
+#menu h1 svg{width:42px;height:42px;flex:none}
 h2{margin:0 0 10px;font-size:20px}
 h3{margin:16px 0 6px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
 .tag{color:var(--mute);margin:4px 0 16px}
@@ -149,7 +151,7 @@ td.n{width:30px;font-weight:800}
 
 <div id="menu" class="overlay">
   <div class="card">
-    <h1>MarkRoom</h1>
+    <h1><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="12" fill="#061F3B"/><g transform="translate(5 14) scale(.08852459)"><defs><clipPath id="mr-icon-r"><path d="M377 0H466C541 0 596 58 596 139C596 198 558 247 500 269L610 408H375L264 276L342 197L260 115Z"/></clipPath></defs><polygon points="0,0 8,0 192,182 260,115 342,197 50,408 0,408 0,355 132,222 0,90" fill="#FFFFFF"/><polygon points="8,0 112,0 210,96 306,0 377,0 192,182" fill="#082B51"/><polygon points="0,90 132,222 0,355" fill="#082B51"/><polygon points="50,408 223,236 268,278 268,408" fill="#082B51"/><path d="M377 0H466C541 0 596 58 596 139C596 198 558 247 500 269L610 408H375L264 276L342 197L260 115Z" fill="#F43D0B"/><g fill="#FFD000" clip-path="url(#mr-icon-r)"><path d="M375 0H435V408H375Z"/><path d="M285 139H596V200H285Z"/></g></g></svg>MarkRoom</h1>
     <div class="tag">Learn the racing rules by racing them.</div>
     <div class="lbl">Rules</div>
     <div class="seg" id="segRules"><button data-v="protest">Protests</button><button data-v="umpire">Umpired</button></div>
