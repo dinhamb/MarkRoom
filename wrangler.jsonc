@@ -2,6 +2,11 @@
   "name": "markroom",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  // Wrangler runs this before every deploy and preview, so the game is built even where the
+  // dashboard has no build command (non-production branch builds).
+  "build": {
+    "command": "node tools/build.js"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -9,5 +14,8 @@
     "run_worker_first": true,
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
-  }
+  },
+  // Branch builds run `npx wrangler preview`, which needs this block (even empty).
+  // Previews don't inherit production vars or secrets; the worker needs none there.
+  "previews": {}
 }

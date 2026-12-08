@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (lockfile only)
+        run: npm ci
+
+      - name: Build the game
+        run: npm run build
+
+      - name: Built page is complete
+        run: |
+          f=public/play/index.html
+          test -s "$f"
+          if grep -qE '/\*(SIM|UI)\*/' "$f"; then echo "::error::$f still contains a build placeholder"; exit 1; fi
+          node -e "const h=require('fs').readFileSync('$f','utf8');for(const s of h.match(/<script[^>]*>([\s\S]*?)<\/script>/g)||[]){const b=s.replace(/^<script[^>]*>|<\/script>$/g,'');if(b.trim())new Function(b)}" 
+          echo "OK: $(wc -c < "$f") bytes"
+
+      - name: Protest regression and race smoke tests
+        run: npm test
+
+      - name: Wrangler dry run (pinned version)
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run

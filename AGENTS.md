@@ -49,9 +49,10 @@ When a protest export (the JSON a player copies from the game) shows a wrong rul
 
 - Hosted on Cloudflare Workers with static assets. Canonical origin: `https://markroom.com.au`. `www` and `http` redirect to it (configured in Cloudflare, not in this repo).
 - Workers Builds deploys automatically. Production branch `main`; build command `npm run build`; deploy command `npx wrangler deploy` (resolves to the locked Wrangler version).
-- Other branches get preview builds (`wrangler versions upload`) on `*.workers.dev` preview URLs.
+- Wrangler also runs `node tools/build.js` itself before every deploy or preview (`build.command` in `wrangler.jsonc`), so the game page exists even when a build has no build command.
+- Other branches get a Workers Preview (`npx wrangler preview`) at `<branch>-markroom.<subdomain>.workers.dev`. That command requires the `previews` block in `wrangler.jsonc`. Previews don't inherit production vars or secrets.
 - `worker/index.js` runs on every request (`run_worker_first`). It serves assets unchanged on `markroom.com.au`. On every other host (preview URLs, `workers.dev`) it adds `X-Robots-Tag: noindex, nofollow` and serves a `robots.txt` that disallows everything. It also serves the IndexNow key file at `/<key>.txt` from the Worker secret `INDEX_NOW`, on the canonical host only.
-- Preview URLs should also be protected with Cloudflare Access (Worker → Settings → Domains & Routes → Preview URLs). The worker's noindex is the fallback, not the protection.
+- Preview URLs are public by default. Protect them with Cloudflare Access (it can cover all of this Worker's Previews). The worker's noindex is the fallback, not the protection.
 - `public/404.html` is served with status 404 for unknown paths (`not_found_handling: 404-page`). Paths redirect to their trailing-slash form (`/play` → `/play/`).
 
 ## Search and indexing
