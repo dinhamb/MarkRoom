@@ -1,4 +1,4 @@
-/* Overlap — racing rules sim core (no DOM). Coordinates: x east, y north, metres. Headings compass degrees. */
+/* MarkRoom — racing rules sim core (no DOM). Coordinates: x east, y north, metres. Headings compass degrees. */
 (function (root) {
 'use strict';
 const DEG = Math.PI / 180;

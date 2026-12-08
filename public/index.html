@@ -1,13 +1,238 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MarkRoom: racing rules simulator</title>
-<meta http-equiv="refresh" content="0; url=/play/">
-<link rel="canonical" href="/play/">
+<title>MarkRoom: learn the sailing racing rules by racing</title>
+<meta name="description" content="A free browser game for learning the Racing Rules of Sailing. Race a fleet, protest fouls, and argue your case in a hearing that rebuilds the incident from the boats' tracks.">
+<link rel="canonical" href="https://markroom.com.au/">
+<meta name="theme-color" content="#0E2A3B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MarkRoom">
+<meta property="og:url" content="https://markroom.com.au/">
+<meta property="og:title" content="MarkRoom: learn the racing rules by racing">
+<meta property="og:description" content="Race a fleet, protest fouls, and argue your case in a hearing rebuilt from the boats' tracks. Free, in your browser.">
+<meta property="og:image" content="https://markroom.com.au/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rules diagram of two boats rounding a mark, with the MarkRoom name.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"MarkRoom","url":"https://markroom.com.au/","applicationCategory":"GameApplication","operatingSystem":"Any (web browser)","description":"A browser game for learning the Racing Rules of Sailing 2025–2028: race a fleet, protest fouls and defend your case in a protest hearing.","inLanguage":"en-AU","offers":{"@type":"Offer","price":"0","priceCurrency":"AUD"}}
+</script>
+<style>
+:root{
+  --paper:#EEF5F7;      /* chart paper, the page */
+  --shoal:#CFE4EC;      /* shallow-water tint, the diagram field */
+  --ink:#0E2A3B;        /* chart ink: text, hulls' outlines */
+  --mute:#4A6475;
+  --mark:#FFC72C;       /* racing mark */
+  --port:#C8102E;
+  --stbd:#0F7B55;
+  --yel:#F2B705;--blu:#2F6FB5;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 var(--sans)}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:3px solid var(--blu);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font:600 21px/1 var(--serif);text-decoration:none}
+.brand svg{width:28px;height:28px}
+.navplay{font-weight:600;text-decoration:none;padding:8px 14px;border:1.5px solid var(--ink);border-radius:999px}
+.navplay:hover{background:var(--ink);color:var(--paper)}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center;padding:40px 0 72px}
+h1{font:400 clamp(42px,6.2vw,76px)/1.02 var(--serif);letter-spacing:-.015em;margin:0 0 24px}
+.lede{font-size:19px;max-width:34em;color:#1d3a4c;margin:0 0 32px}
+.cta{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:650;font-size:18px;padding:16px 26px;border-radius:12px;box-shadow:0 3px 0 #061722}
+.cta:hover{background:#163b52}
+.cta:active{transform:translateY(2px);box-shadow:0 1px 0 #061722}
+.fine{display:block;margin-top:14px;color:var(--mute);font-size:15px}
+
+figure{margin:0;background:var(--shoal);border-radius:18px;padding:18px 18px 20px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:15px;color:#1d3a4c}
+figcaption b{font:600 17px/1.3 var(--serif);display:block;margin:4px 0 8px;color:var(--ink)}
+figcaption ol{margin:0;padding-left:22px}
+figcaption li{margin:4px 0}
+figcaption li::marker{font:700 15px var(--serif)}
+
+section{padding:64px 0;border-top:1px solid #c9dbe2}
+h2{font:400 clamp(30px,3.6vw,42px)/1.1 var(--serif);margin:0 0 32px;letter-spacing:-.01em;max-width:20em}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.three h3{font:600 20px/1.25 var(--serif);margin:0 0 8px}
+.three p{margin:0;color:#24404f}
+.flag{display:block;width:34px;height:6px;border-radius:3px;margin-bottom:14px}
+
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin:0}
+.rules div{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid #d3e2e8;align-items:baseline}
+.rules dt{font:400 30px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--ink)}
+.rules dd{margin:0;color:#24404f}
+.rules dd b{color:var(--ink);font-weight:650}
+
+.close{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center;justify-content:space-between}
+.close p{margin:0;max-width:36em;font-size:19px}
+
+footer{padding:36px 0 48px;color:var(--mute);font-size:14.5px;border-top:1px solid #c9dbe2}
+footer p{margin:0 0 8px;max-width:60em}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:36px;padding:16px 0 56px}
+  .three{grid-template-columns:1fr;gap:28px}
+  .rules{grid-template-columns:1fr}
+}
+@media (max-width:420px){
+  .wrap{padding:0 18px}
+  body{font-size:16px}
+  .rules div{grid-template-columns:74px 1fr}
+  .rules dt{font-size:25px}
+}
+</style>
 </head>
 <body>
-<p><a href="/play/">Play MarkRoom</a></p>
+<div class="wrap">
+<header>
+  <a class="brand" href="/" aria-label="MarkRoom home">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0E2A3B"/><circle cx="32" cy="32" r="21" fill="none" stroke="#9EC6D6" stroke-width="2.5" stroke-dasharray="5 4"/><circle cx="32" cy="32" r="9" fill="#FFC72C"/></svg>
+    MarkRoom
+  </a>
+  <a class="navplay" href="/play/">Play</a>
+</header>
+
+<main>
+<div class="hero">
+  <div>
+    <h1>Learn the racing rules by racing them.</h1>
+    <p class="lede">Line up against a fleet of bots, fight for the start and the marks, and live with the consequences. Foul a boat and she’ll protest you. Get fouled and you can protest her, then argue it in a hearing that rebuilds the incident from both boats’ tracks.</p>
+    <a class="cta" href="/play/">Play in your browser</a>
+    <span class="fine">Free, no account. Works on a phone or a laptop.</span>
+  </div>
+
+  <figure aria-labelledby="dgcap">
+    <svg id="dg" viewBox="112 -8 252 272" role="img" aria-label="Two boats overlapped on a run approach a mark. Yellow is on the inside and rounds close; Blue stays wide.">
+      <defs>
+        <path id="hull" d="M0,-13 C5,-8 5.6,3 4,13 L-4,13 C-5.6,3 -5,-8 0,-13Z"/>
+        <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10Z" fill="#4A6475"/></marker>
+      </defs>
+      <g fill="#4A6475" font-family="-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="12">
+        <line x1="126" y1="2" x2="126" y2="36" stroke="#4A6475" stroke-width="1.6" marker-end="url(#ah)"/>
+        <text x="135" y="20">Wind</text>
+      </g>
+      <circle cx="210" cy="140" r="70" fill="none" stroke="#4A6475" stroke-width="1.3" stroke-dasharray="5 5"/>
+      <text x="268" y="84" fill="#4A6475" font-size="11.5" font-family="-apple-system,Segoe UI,Roboto,Arial,sans-serif">zone</text>
+      <path id="pY" d="M188,-14 L188,130 C188,186 228,194 252,166 L330,74" fill="none"/>
+      <path id="pB" d="M158,-14 L158,136 C158,222 242,230 286,176 L360,88" fill="none"/>
+      <g id="ghosts"></g>
+      <circle cx="210" cy="140" r="7" fill="#FFC72C" stroke="#0E2A3B" stroke-width="1.5"/>
+      <use id="bB" href="#hull" fill="#2F6FB5" stroke="#0E2A3B" stroke-width="1.2" visibility="hidden"/>
+      <use id="bY" href="#hull" fill="#F2B705" stroke="#0E2A3B" stroke-width="1.2" visibility="hidden"/>
+    </svg>
+    <figcaption id="dgcap">
+      <b>Mark-room at the leeward mark (rule 18.2)</b>
+      <ol>
+        <li>Yellow and Blue are overlapped when Yellow reaches the zone, three lengths from the mark. Yellow is inside, so Blue owes her room.</li>
+        <li>Blue stays wide, leaving Yellow room to sail to the mark and round it.</li>
+        <li>Yellow rounds tight and heads upwind. Had Blue squeezed her, the hearing would find Blue broke rule 18.2.</li>
+      </ol>
+    </figcaption>
+  </figure>
+</div>
+
+<section aria-labelledby="h-race">
+  <h2 id="h-race">Every race is a rules exam you can win</h2>
+  <div class="three">
+    <div>
+      <span class="flag" style="background:var(--blu)"></span>
+      <h3>Race a fleet</h3>
+      <p>Windward-leeward, gate, offset and triangle courses, with wind that shifts and current that changes from race to race. Start-line flags, recalls, spinnakers and a shoreline to tack off.</p>
+    </div>
+    <div>
+      <span class="flag" style="background:var(--port)"></span>
+      <h3>Protest, or take your turns</h3>
+      <p>Hail, protest, or do your penalty. Contested incidents go to a hearing that steps through the facts, shows where each boat would have been, and lets you dispute a finding.</p>
+    </div>
+    <div>
+      <span class="flag" style="background:var(--stbd)"></span>
+      <h3>Drill the hard moments</h3>
+      <p>Six set pieces: port tack at the windward mark, barging at the start, inside at the leeward mark, duck or lee-bow, room to tack at the shore, and holding off a windward boat.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-rules">
+  <h2 id="h-rules">The rules you’ll meet on the water</h2>
+  <dl class="rules">
+    <div><dt>10</dt><dd><b>Port and starboard.</b> A boat on port keeps clear of one on starboard.</dd></div>
+    <div><dt>11</dt><dd><b>Windward and leeward.</b> Overlapped on the same tack, the windward boat keeps clear.</dd></div>
+    <div><dt>12</dt><dd><b>Clear astern.</b> Not overlapped, the boat behind keeps clear.</dd></div>
+    <div><dt>13</dt><dd><b>Tacking.</b> Past head to wind, keep clear until you’re close-hauled.</dd></div>
+    <div><dt>15</dt><dd><b>Gaining right of way.</b> Give the other boat room to get out of your way.</dd></div>
+    <div><dt>16</dt><dd><b>Changing course.</b> The right-of-way boat still has to leave room.</dd></div>
+    <div><dt>17</dt><dd><b>Proper course.</b> Come in to leeward from clear astern within two lengths and you can’t sail above it.</dd></div>
+    <div><dt>18</dt><dd><b>Mark-room.</b> Who gets room at a mark, and when it switches off.</dd></div>
+    <div><dt>20</dt><dd><b>Room to tack at an obstruction.</b> Hail for room, or tell her to tack.</dd></div>
+    <div><dt>22</dt><dd><b>Penalties and backing.</b> Keep clear while you do your turns or sail backwards.</dd></div>
+    <div><dt>29–30</dt><dd><b>Starts.</b> Individual and general recalls, and the I, Z, U and black flags.</dd></div>
+    <div><dt>31</dt><dd><b>Touching a mark.</b> Hit the mark you’re rounding and take a penalty.</dd></div>
+  </dl>
+</section>
+
+<section class="close" aria-label="Start playing">
+  <p>Start with a drill, or go straight to the start line.</p>
+  <a class="cta" href="/play/">Play in your browser</a>
+</section>
+</main>
+
+<footer>
+  <p>MarkRoom is an independent training game and isn’t affiliated with World Sailing. The rule summaries here and the jury’s calls in the game are simplified. In a real protest, <a href="https://www.sailing.org/inside-world-sailing/rules-regulations/racingrules/">The Racing Rules of Sailing 2025–2028</a> govern.</p>
+  <p>Made in Australia.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  var svg = document.getElementById('dg'), NS = 'http://www.w3.org/2000/svg';
+  var pY = document.getElementById('pY'), pB = document.getElementById('pB');
+  var lY = pY.getTotalLength(), lB = pB.getTotalLength();
+  function at(p, s) {
+    var a = p.getPointAtLength(Math.max(0, s - 1)), b = p.getPointAtLength(s + 1), c = p.getPointAtLength(s);
+    return { x: c.x, y: c.y, h: Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI };
+  }
+  function place(el, q) { el.setAttribute('transform', 'translate(' + q.x.toFixed(1) + ',' + q.y.toFixed(1) + ') rotate(' + q.h.toFixed(1) + ')'); }
+  // the numbered positions of a rules diagram: entering the zone, mid-rounding, leaving
+  var g = document.getElementById('ghosts'), marks = [92, 180, 252];
+  marks.forEach(function (s, i) {
+    [[pB, '#2F6FB5', s], [pY, '#F2B705', s]].forEach(function (b) {
+      var u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#hull');
+      u.setAttribute('fill', 'none'); u.setAttribute('stroke', b[1]); u.setAttribute('stroke-width', '1.6'); u.setAttribute('opacity', '.75');
+      place(u, at(b[0], b[2])); g.appendChild(u);
+    });
+    var q = at(pB, s), t = document.createElementNS(NS, 'text');
+    var off = [[-26, 5], [-24, 10], [-4, 30]][i]; t.setAttribute('x', (q.x + off[0]).toFixed(1)); t.setAttribute('y', (q.y + off[1]).toFixed(1));
+    t.setAttribute('font-family', 'Iowan Old Style,Palatino Linotype,Palatino,Georgia,serif'); t.setAttribute('font-size', '15'); t.setAttribute('font-weight', '700'); t.setAttribute('fill', '#0E2A3B');
+    t.textContent = String(i + 1); g.appendChild(t);
+  });
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // the moving boats: same speed, so Blue, on the longer outside track, drops back through the rounding
+  var bY = document.getElementById('bY'), bB = document.getElementById('bB'), v = 46, t0 = null, run = (lB + 30) / v;
+  bY.setAttribute('visibility', 'visible'); bB.setAttribute('visibility', 'visible');
+  function frame(ts) {
+    if (t0 === null) t0 = ts;
+    var s = ((ts - t0) / 1000 % (run + 1.2)) * v;
+    if (s > lB + 30) s = lB + 30;
+    place(bY, at(pY, Math.min(s, lY))); place(bB, at(pB, Math.min(s, lB)));
+    bY.style.opacity = s > lY ? Math.max(0, 1 - (s - lY) / 25) : 1; bB.style.opacity = s > lB ? Math.max(0, 1 - (s - lB) / 25) : 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>

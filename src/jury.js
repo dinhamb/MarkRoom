@@ -1,4 +1,4 @@
-// Overlap jury: a deterministic protest hearing built from the recorded frames.
+// MarkRoom jury: a deterministic protest hearing built from the recorded frames.
 // It finds the facts a jury would (who had to keep clear, when right of way changed, how long the other boat had,
 // when she reacted, whether any prompt manoeuvre would have kept her clear), then decides.
 (function (root) {
