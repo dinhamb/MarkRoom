@@ -511,10 +511,10 @@ function startDrill(def) {
   pause(true); $('pauseMenu').hidden = true; drillIntro(def);
 }
 function drillIntro(def) {
-  $('drillBody').innerHTML = `<h2>${esc(def.title)}</h2><div class="note">${esc(def.rules)}</div><p>${esc(def.goal)}</p>`;
+  $('drillBody').innerHTML = `<h2>${esc(def.title)}</h2><div class="note">${esc(def.rules)}</div><p>${esc(def.goal)}</p><label style="display:block;font-size:13px;line-height:1.4;margin:12px 0"><input type="checkbox" data-analytics-consent disabled> Gameplay statistics <small>— counts only, no player identifiers. <a href="/privacy/">Privacy and settings</a></small></label><small data-analytics-status aria-live="polite"></small>`; window.MarkRoomAnalytics?.sync();
   $('drillBtns').innerHTML = '<button class="btn pri" id="bDgo">Go</button><button class="btn" id="bDlist">All drills</button>';
   $('drillCard').hidden = false;
-  $('bDgo').onclick = () => { $('drillCard').hidden = true; paused = false; setRaceUi(true); const id=newAttempt(); analyticsDrill=id?{id,started:performance.now(),race}:null; if(id)track('drill_start',{drill:def.id,attempt:id}); };
+  $('bDgo').onclick = () => { try { actx?.resume()?.catch(()=>{}); } catch {} $('drillCard').hidden = true; paused = false; setRaceUi(true); const id=newAttempt(); analyticsDrill=id?{id,started:performance.now(),race}:null; if(id)track('drill_start',{drill:def.id,attempt:id}); };
   $('bDlist').onclick = () => { $('drillCard').hidden = true; showDrills(); };
 }
 function drillTick() {

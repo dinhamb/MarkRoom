@@ -1,31 +1,20 @@
 (function () {
 'use strict';
-const key='markroom.analytics.v1', sidKey='markroom.analytics.session.v1';
-let opened=false;
-const allowed=()=>location.hostname==='markroom.com.au' && navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1';
-function read(){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
-function uuid(){return crypto.randomUUID()}
-function session(){let s=sessionStorage.getItem(sidKey);if(!s){s=uuid();sessionStorage.setItem(sidKey,s)}return s}
-function enabled(){try{return allowed()&&read()?.consent===true&&typeof read()?.visitor==='string'}catch{return false}}
-function track(event,details={}){try{
-  if(!enabled())return false;
-  const p=read(), body=JSON.stringify({id:uuid(),visitor:p.visitor,session:session(),event,...details});
-  fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,credentials:'same-origin',cache:'no-store'}).catch(()=>{});
-  return true;
-}catch{return false}}
-function open(){if(opened||!enabled())return;const event=location.pathname==='/play/'?'game_open':location.pathname==='/'?'home_view':null;if(event)opened=track(event);}
-function sync(){document.querySelectorAll('[data-analytics-consent]').forEach(el=>{el.checked=enabled();el.disabled=!allowed();});}
-function consent(on){try{
- if(on&&allowed()){const existing=read();localStorage.setItem(key,JSON.stringify({consent:true,visitor:existing?.consent&&existing.visitor?existing.visitor:uuid()}));open();}
- else{localStorage.setItem(key,JSON.stringify({consent:false}));sessionStorage.removeItem(sidKey);opened=false;}
-}catch{}sync();}
-document.querySelectorAll('[data-analytics-consent]').forEach(el=>el.addEventListener('change',()=>consent(el.checked)));
-if(location.pathname==='/')document.querySelectorAll('a[href="/play/"],a[href^="/play/#"]').forEach(el=>el.addEventListener('click',()=>track('play_click')));
-window.addEventListener('storage',e=>{if(e.key===key){sync();if(!enabled())opened=false;else open();}});
-window.MarkRoomAnalytics={track,attempt(){try{return enabled()?uuid():null}catch{return null}}};
-sync();open();
-if(location.pathname==='/play/'){
- window.addEventListener('error',e=>{if(e instanceof ErrorEvent)track('game_error',{outcome:'runtime'});});
- window.addEventListener('unhandledrejection',()=>track('game_error',{outcome:'promise'}));
-}
+const key='markroom.analytics.preference.v2', legacy='markroom.analytics.v1', sid='markroom.analytics.session.v1';
+let mode='off', ready=false, opened=false, preference=null, storageOK=true;
+const permitted=()=>location.hostname==='markroom.com.au' && navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1';
+try { preference=localStorage.getItem(key); const old=JSON.parse(localStorage.getItem(legacy)||'null'); if(preference===null&&old?.consent===false){preference='off';localStorage.setItem(key,'off');} localStorage.removeItem(legacy);sessionStorage.removeItem(sid); } catch {storageOK=false;}
+const enabled=()=>permitted()&&storageOK&&ready&&mode!=='off'&&preference!=='off'&&(mode==='default'||preference==='on');
+const pages=new Set(['/', '/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/']);
+function track(event,details={}) {try{if(!enabled())return false;const {attempt,...rest}=details;const body=JSON.stringify({event,...rest,consent:preference==='on'});fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}).catch(()=>{});return true;}catch{return false;}}
+function open(){if(opened||!enabled())return;const p=location.pathname;if(p==='/play/')opened=track('game_open');else if(p==='/')opened=track('home_view');else if(pages.has(p))opened=track('guide_view',{page:p});}
+function sync(){document.querySelectorAll('[data-analytics-consent]').forEach(el=>{el.checked=enabled();el.disabled=!ready||!permitted()||!storageOK||mode==='off';});document.querySelectorAll('[data-analytics-status]').forEach(el=>{el.textContent=!ready?'Checking settings…':enabled()?'Statistics on — switch off at any time.':'Statistics off.';});}
+function choose(on){preference=on?'on':'off';try{localStorage.setItem(key,preference);}catch{storageOK=false;}sync();open();}
+document.addEventListener('change',e=>{if(e.target.matches('[data-analytics-consent]'))choose(e.target.checked);});
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[href="/play/"],a[href^="/play/#"]');if(a&&pages.has(location.pathname))track('play_click',{page:location.pathname});});
+window.addEventListener('storage',e=>{if(e.key===key||e.key===null){try{preference=localStorage.getItem(key);}catch{storageOK=false;}sync();open();}});
+window.MarkRoomAnalytics={track,attempt:()=>enabled()?true:null,sync};
+sync();
+if(permitted()&&storageOK)fetch('/api/analytics-policy',{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():null).then(p=>{mode=['default','consent'].includes(p?.mode)?p.mode:'off';}).catch(()=>{}).finally(()=>{ready=true;sync();open();});else{ready=true;sync();}
+if(location.pathname==='/play/'){window.addEventListener('error',e=>{if(e instanceof ErrorEvent)track('game_error',{outcome:'runtime'});});window.addEventListener('unhandledrejection',()=>track('game_error',{outcome:'promise'}));}
 })();

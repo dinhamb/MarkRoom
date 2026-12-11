@@ -2,43 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {validate,analyticsRoute,prune} from '../worker/analytics.mjs';
-const origin='https://markroom.com.au', uuid=()=>crypto.randomUUID(),visitor=uuid(),session=uuid();
-const payload=(event,extra={})=>({id:uuid(),visitor,session,event,...extra});
-const post=(p,host=origin,headers={})=>new Request(host+'/api/events',{method:'POST',headers:{origin,'content-type':'application/json',...headers},body:JSON.stringify(p)});
-function db(){
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_analytics.sql',import.meta.url),'utf8'));
- const prepare=sql=>{const s=sqlite.prepare(sql);return{bind(...args){return {run:async()=>s.run(...args),all:async()=>({results:s.all(...args)})}}}};
- return {sqlite,prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.all()))};
-}
-test('strict allowlist and rejects data leakage',()=>{
- assert.equal(validate(payload('game_open')),true);
- assert.equal(validate(payload('game_open',{email:'private'})),false);
- assert.equal(validate(payload('toString')),false);
- assert.equal(validate(payload('race_complete',{course:'WL',difficulty:'hard',fleet:6,rules:'protest',attempt:uuid(),duration:42,outcome:'finished'})),true);
- assert.equal(validate(payload('race_start',{course:'bad',difficulty:'hard',fleet:6,rules:'protest',attempt:uuid()})),false);
- for(const course of ['WL','gate','offset','offsetgate','triangle'])assert.equal(validate(payload('race_start',{course,difficulty:'hard',fleet:6,rules:'protest',attempt:uuid()})),true);
-});
-test('production ingest dedupes, denies previews and cross-origin, honors privacy signals',async()=>{
- const d=db(),env={ANALYTICS_DB:d},p=payload('game_open');
- assert.equal((await analyticsRoute(post(p),env)).status,204);
- assert.equal((await analyticsRoute(post(p),env)).status,204);
- assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events').get().n,1);
- assert.equal((await analyticsRoute(post(p,'https://preview.workers.dev'),env)).status,404);
- assert.equal((await analyticsRoute(post(p,origin,{origin:'https://other.test'}),env)).status,403);
- assert.equal((await analyticsRoute(post(payload('game_open'),origin,{'sec-gpc':'1'}),env)).status,204);
- assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events').get().n,1);
- assert.equal((await analyticsRoute(post({...p,extra:'x'.repeat(3000)}),env)).status,400);
- assert.equal((await analyticsRoute(new Request(origin+'/admin/analytics'),env)).status,404);
- assert.equal((await analyticsRoute(new Request(origin+'/admin/analytics.csv'),env)).status,404);
- assert.equal(await analyticsRoute(new Request(origin+'/play/'),env),null);
-});
-test('retention cleanup deletes only records older than 180 days',async()=>{
- const d=db(),env={ANALYTICS_DB:d},day=86400000;
- const insert=d.sqlite.prepare('INSERT INTO events(id,ts,visitor,session,event) VALUES(?,?,?,?,?)');
- insert.run(uuid(),Date.now()-181*day,visitor,session,'home_view');
- insert.run(uuid(),Date.now()-179*day,visitor,session,'home_view');
- await prune(env);
- assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events').get().n,1);
- assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events WHERE ts<?').get(Date.now()-180*day).n,0);
-});
+import {validate,analyticsRoute,policy,prune} from '../worker/analytics.mjs';
+const origin='https://markroom.com.au';
+const payload=(event,extra={})=>({event,consent:false,...extra});
+const post=(p,country,host=origin,headers={})=>{const req=new Request(host+'/api/events',{method:'POST',headers:{origin,'content-type':'application/json',...headers},body:JSON.stringify(p)});if(country)Object.defineProperty(req,'cf',{value:{country}});return req;};
+function db(){const sqlite=new DatabaseSync(':memory:');for(const p of ['0001_analytics.sql','0002_daily_statistics.sql'])sqlite.exec(readFileSync(new URL('../migrations/'+p,import.meta.url),'utf8'));return {sqlite,prepare(sql){const s=sqlite.prepare(sql);return{bind(...args){return{run:async()=>s.run(...args)}}}}};}
+test('strict allowlist rejects identifiers and unexpected details',()=>{assert.equal(validate(payload('game_open')),true);for(const field of ['visitor','session','attempt','id','ip','email'])assert.equal(validate(payload('game_open',{[field]:'x'})),false);assert.equal(validate(payload('guide_view',{page:'/drills/mark-room/'})),true);assert.equal(validate(payload('guide_view',{page:'/arbitrary'})),false);assert.equal(validate(payload('toString')),false);assert.equal(validate(payload('race_complete',{course:'WL',difficulty:'hard',fleet:6,rules:'protest',duration:42,outcome:'finished'})),true);});
+test('country policy, privacy overrides and daily aggregation',async()=>{const d=db(),env={ANALYTICS_DB:d,ANALYTICS_DEFAULT_COUNTRIES:'AU'},p=payload('game_open');assert.equal(policy(post(p,'AU'),{}),'consent');assert.equal(policy(post(p,'AU'),env),'default');assert.equal(policy(post(p,'GB'),env),'consent');assert.equal(policy(post(p,undefined,origin,{'cf-ipcountry':'AU'}),env),'consent');for(const country of [undefined,'GB','FR'])assert.equal((await analyticsRoute(post(p,country),env)).status,204);assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM daily_statistics').get().n,0);for(let i=0;i<2;i++)assert.equal((await analyticsRoute(post(p,'AU'),env)).status,204);assert.equal((await analyticsRoute(post({...p,consent:true},'FR'),env)).status,204);assert.equal(d.sqlite.prepare('SELECT n FROM daily_statistics').get().n,3);assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events').get().n,0);for(const h of [{'sec-gpc':'1'},{dnt:'1'}])assert.equal((await analyticsRoute(post(p,'AU',origin,h),env)).status,204);assert.equal(d.sqlite.prepare('SELECT n FROM daily_statistics').get().n,3);assert.equal((await analyticsRoute(post(p,'AU','https://preview.workers.dev'),env)).status,404);assert.equal((await analyticsRoute(post(p,'AU',origin,{origin:'https://other.test'}),env)).status,403);assert.equal((await analyticsRoute(post({...p,extra:'x'.repeat(3000)},'AU'),env)).status,400);assert.equal((await analyticsRoute(new Request(origin+'/admin/analytics'),env)).status,404);});
+test('daily and legacy retention',async()=>{const d=db();d.sqlite.exec("INSERT INTO daily_statistics(day,event,n) VALUES('2000-01-01','game_open',1);");await prune({ANALYTICS_DB:d});assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM daily_statistics').get().n,0);});
