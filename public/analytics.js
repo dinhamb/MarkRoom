@@ -20,7 +20,7 @@ function consent(on){try{
  else{localStorage.setItem(key,JSON.stringify({consent:false}));sessionStorage.removeItem(sidKey);opened=false;}
 }catch{}sync();}
 document.querySelectorAll('[data-analytics-consent]').forEach(el=>el.addEventListener('change',()=>consent(el.checked)));
-if(location.pathname==='/')document.querySelectorAll('a[href="/play/"]').forEach(el=>el.addEventListener('click',()=>track('play_click')));
+if(location.pathname==='/')document.querySelectorAll('a[href="/play/"],a[href^="/play/#"]').forEach(el=>el.addEventListener('click',()=>track('play_click')));
 window.addEventListener('storage',e=>{if(e.key===key){sync();if(!enabled())opened=false;else open();}});
 window.MarkRoomAnalytics={track,attempt(){try{return enabled()?uuid():null}catch{return null}}};
 sync();open();
