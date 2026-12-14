@@ -1,0 +1,28 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Games | MarkRoom</title><meta name="description" content="A small collection of free browser games, from sailing races to an outback detective chase."><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png"><link rel="stylesheet" href="/learn.css">
+<style>
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:22px;margin:28px 0 12px}
+.game{display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 1px 0 #c9dbe2,0 6px 18px rgba(14,42,59,.08);transition:transform .15s,box-shadow .15s}
+.game:hover{transform:translateY(-2px);box-shadow:0 1px 0 #c9dbe2,0 12px 26px rgba(14,42,59,.14)}
+.game img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;background:var(--shoal)}
+.game .gb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.game h2{font:400 26px/1.1 var(--serif);margin:0}
+.game p{margin:0;color:var(--mute);font-size:15.5px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.tags span{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--shoal)}
+@media(prefers-reduced-motion:reduce){.game{transition:none}}
+</style></head><body><div class="wrap">
+<header><a class="brand" href="/" aria-label="MarkRoom home"><img src="/markroom-mark.svg" alt="" width="51" height="34">MarkRoom</a><nav aria-label="Main navigation" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><a href="/drills/">Drills</a><a href="/racing-rules/">Rules</a><a class="navplay" href="/play/">Play</a></nav></header>
+<main class="article" data-games-hub><h1>Games</h1><p class="lede">A random collection of browser games, built for fun. Free, no accounts, and they all work on a phone.</p>
+<div class="games" id="games"></div>
+<noscript><ul><li><a href="/games/outback-enquiries/">Outback Enquiries</a></li><li><a href="/play/">MarkRoom</a></li></ul></noscript>
+</main>
+<footer><p><a href="/">Sailing simulator</a> · <a href="/drills/">Practice drills</a> · <a href="/games/">Games</a> · <a href="/privacy/">Privacy</a></p></footer></div>
+<script src="/games/games.js"></script>
+<script>
+{const box=document.getElementById('games');
+for(const g of window.MR_GAMES||[]){const a=document.createElement('a');a.className='game';a.href=g.href;
+ const img=document.createElement('img');img.src=g.img;img.alt='';img.loading='lazy';a.appendChild(img);
+ const d=document.createElement('div');d.className='gb';const h=document.createElement('h2'),p=document.createElement('p'),t=document.createElement('div');
+ h.textContent=g.title;p.textContent=g.blurb;t.className='tags';for(const x of g.tags||[]){const s=document.createElement('span');s.textContent=x;t.appendChild(s)}
+ d.append(h,p,t);a.appendChild(d);box.appendChild(a)}}
+</script></body></html>
