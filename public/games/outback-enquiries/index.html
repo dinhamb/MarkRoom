@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outback Enquiries</title>
+<meta name="description" content="Chase the Galah Gang across Australia in a free outback detective game. Ask the locals, follow the clues and nab the thief before Sunday.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<style>
+/* VOICE: cheeky outback detective yarn, for a dad and his kids
+   IDEA: a police road atlas: the map is the board you chase the thief across
+   PICTURE: big Australia map, ochre land on a eucalypt-teal sea, live trail, pulsing town, flight options
+   COLOUR and TYPE: ochre dominant, teal sea support, sun-yellow accent; Alfa Slab One + Nunito
+   LAYOUT: header strip with the clock, map then case panel (side by side above 900px) */
+:root{--disp:Rockwell,'Rockwell Nova','Roboto Slab','Bookman Old Style',Georgia,serif;--sans:ui-rounded,'SF Pro Rounded',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#ffffff,#15100c);--ink:light-dark(#22150d,#f5e9dc);--mute:light-dark(#6d5a4c,#bba595);--ochre:#c4531a;--ochreD:light-dark(#9c3d10,#ec8a4c);--sea:light-dark(#1f7f8a,#0d3d45);--sea2:light-dark(#3aa7b2,#17606a);--land:light-dark(#d97f30,#a95a24);--landT:light-dark(#f2b265,#c9813f);--landS:light-dark(#8e3f12,#3d1d09);--sun:#ffc53d;--card:light-dark(#fbf3ea,#221812);--line:light-dark(#ead9c8,#3d2c21);--note:light-dark(#fff1c7,#3a2f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:10px max(4vw,14px);background:var(--ochre);color:#fff}
+.brand{font:800 clamp(22px,4vw,30px)/1 var(--disp)}
+.clock{display:grid;gap:4px;min-width:180px;text-align:right}
+.clock b{font:800 20px/1 var(--disp)}
+.clock span{font-size:13px}
+.bar{height:7px;background:rgba(0,0,0,.25);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--sun);transition:width .4s}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr)}
+.mapbox{background:var(--sea);padding:8px}
+.mapbox svg{display:block;width:100%;height:auto;max-height:56vh;margin:auto}
+.panel{padding:16px max(4vw,16px) 48px;max-width:760px;width:100%;margin:0 auto}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:calc(100vh - 60px)}.mapbox{padding:20px}.mapbox svg{position:sticky;top:20px;max-height:calc(100vh - 100px)}.panel{padding:26px 32px 48px}}
+h2{font:800 clamp(28px,5vw,40px)/1.05 var(--disp);margin:2px 0 6px;text-wrap:balance;color:var(--ochreD)}
+h2 span{font:800 16px var(--sans);color:var(--mute);vertical-align:middle;margin-left:6px}
+.scene{position:relative;border-radius:16px;overflow:hidden;margin:0 0 12px;border:2px solid var(--line);background:var(--card)}.scene img{display:block;width:100%;height:auto}
+.scene::after{content:'';position:absolute;inset:0;pointer-events:none;transition:background .6s}
+.t-night::after{background:rgba(14,24,78,.55);mix-blend-mode:multiply}.t-dusk::after{background:linear-gradient(rgba(255,100,40,.38),rgba(255,170,80,.12));mix-blend-mode:multiply}.t-dawn::after{background:linear-gradient(rgba(255,180,130,.35),rgba(255,230,190,0));mix-blend-mode:multiply}
+.lineup{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 8px 8px;margin:8px 0 14px;border-radius:14px;background:repeating-linear-gradient(180deg,transparent 0 23px,light-dark(rgba(40,30,20,.16),rgba(255,255,255,.12)) 23px 25px),light-dark(#eceae6,#24201c)}
+.mug{flex:none;width:112px;margin:0;scroll-snap-align:start;text-align:center;transition:opacity .3s,filter .3s}
+.mug.dim{opacity:.2;filter:grayscale(1)}
+.mugp img{display:block;width:100%;height:auto}.veh{display:flex;align-items:center;justify-content:center;gap:4px}.veh img{width:38px;height:auto;flex:none}.rv .veh{justify-content:flex-start;margin-top:6px}.gangpic{display:block;width:100%;height:auto;border-radius:14px;margin:0 0 14px}
+.mug figcaption{display:grid;gap:1px;padding:2px 2px 0}
+.mug b{font-size:13px;line-height:1.2}.mug span{font-size:13px;color:var(--mute)}
+.rv{display:flex;align-items:center;gap:14px;margin:6px 0 10px}.rv p{margin:2px 0 0}
+.rvf{position:relative;flex:none;width:120px}.rvf img{display:block;width:100%;height:auto}
+.stamp{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-14deg);font:800 20px/1 var(--disp);padding:6px 10px;border:3px solid;border-radius:8px;background:rgba(255,255,255,.85);white-space:nowrap}
+.stamp.won{color:#1d7a3a}.stamp.lost{color:#b4231b}.scene.new{animation:rise .5s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.who{margin:0;font-size:13px;color:var(--mute)}
+.desc{margin:0 0 10px}
+.msg{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--note);font-size:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:2}
+.tabs button{min-height:48px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:800 14px/1.15 var(--sans);cursor:pointer;padding:4px}
+.tabs button.on{background:var(--ochre);border-color:var(--ochre);color:#fff}
+.tabs i{display:block;font-style:normal;font-size:13px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.place{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.ph b{font-size:17px}
+.ph button{min-height:44px;padding:8px 16px;border-radius:999px;border:0;background:var(--sea);color:#fff;font:800 15px var(--sans);cursor:pointer}
+.ph button span{opacity:.85;margin-left:6px;white-space:nowrap}
+.q{margin:8px 0 0}.q small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+.dests{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.dest{display:grid;gap:8px;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--card);transition:border-color .3s}
+.dest.flash{border-color:var(--sun)}
+.dh b{font:800 20px/1.15 var(--disp);color:var(--ochreD);margin-right:8px}
+.dh span{font-size:14px;color:var(--mute);white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.modes button{min-height:60px;display:grid;align-content:center;gap:1px;padding:6px 4px;border-radius:10px;border:0;background:var(--sea);color:#fff;font:inherit;cursor:pointer;text-align:center}
+.modes button b{font:800 15px var(--sans)}
+.modes em{font-style:normal;font-size:14px;white-space:nowrap}
+.modes small{font-size:13px;line-height:1.2;opacity:.9}
+.modes button:disabled{background:var(--line);color:var(--mute);cursor:not-allowed}
+.hint{font-size:14px;color:var(--mute);margin:12px 0 0}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.wgrid label{display:grid;gap:4px;font-weight:800;font-size:14px}
+select,input{font:16px var(--sans);min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.mt{font-weight:800;margin:14px 0 6px}
+.sus{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px}
+.sus li{padding:8px 12px;border-radius:10px;background:var(--card);display:grid}
+.sus span{font-size:14px;color:var(--mute)}
+.big{min-height:50px;padding:10px 22px;border-radius:999px;border:0;background:var(--ochre);color:#fff;font:800 17px var(--sans);cursor:pointer;width:100%;max-width:360px}
+.big:disabled{opacity:.45;cursor:not-allowed}
+.wnow{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--note)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{padding:6px 12px;border-radius:999px;background:var(--sea);color:#fff;font-size:14px}.chip.unk{background:var(--card);color:var(--mute);border:1px dashed var(--mute)}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:8px}.log li{padding:10px 12px;background:var(--card);border-radius:10px}.log small{display:block;color:var(--mute);font-size:13px}
+h3{font:800 16px var(--sans);margin:16px 0 8px}
+.ov{position:fixed;inset:0;background:rgba(20,10,4,.62);display:grid;place-items:center;padding:14px;z-index:10}
+.ov[hidden]{display:none}
+.ovc{background:var(--bg);border-radius:20px;max-width:560px;width:100%;max-height:calc(100vh - 28px);overflow:auto;padding:24px clamp(18px,4vw,32px);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.ovc h1{font:800 clamp(34px,7vw,48px)/1.05 var(--disp);color:var(--ochreD);margin:0 0 8px}
+.ovc label{font-weight:800;display:block;margin-bottom:4px}
+.lead{font-size:17px}
+.tag{margin:0;font-weight:800;font-size:14px;color:var(--mute)}.tag.win{color:light-dark(#1d7a3a,#5fd08a)}.tag.lose{color:light-dark(#b4231b,#ff7a6e)}
+.how{padding-left:20px}.how li{margin-bottom:6px}
+.rk{font-size:14px;color:var(--mute)}
+.town{fill:var(--landS);opacity:.7}
+.bd{fill:none;stroke:var(--landS);stroke-opacity:.45;stroke-width:2;stroke-dasharray:7 6}
+.shadow{fill:var(--landS);opacity:.55}
+.land{stroke:rgba(255,255,255,.5);stroke-width:2.5;stroke-linejoin:round}
+.sea{font:italic 600 21px var(--sans);fill:#fff;fill-opacity:.55}
+.st{font:800 30px var(--sans);fill:var(--landS);fill-opacity:.32}
+.trail{fill:none;stroke:#fff;stroke-width:3.5;stroke-dasharray:2 9;stroke-linecap:round}
+.opt{fill:var(--sun);stroke:#3a1a06;stroke-width:3}
+.hit{fill:transparent;cursor:pointer}
+.cur{fill:#d7261e;stroke:#fff;stroke-width:4}
+.pulse{fill:none;stroke:#fff;stroke-width:3;animation:pl 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.plane{fill:var(--sun);stroke:#3a1a06;stroke-width:3}
+.lbl{font:800 27px var(--sans);fill:#fff;paint-order:stroke;stroke:#2b1206;stroke-width:7;stroke-linejoin:round;pointer-events:none}
+@keyframes pl{from{transform:scale(1);opacity:.95}to{transform:scale(2.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.scene.new{animation:none}.pulse{animation:none;opacity:0}.bar i{transition:none}}
+</style></head><body>
+<header class="top"><div style="display:flex;align-items:center;gap:12px"><button id="mr-menu" type="button" aria-label="Games menu"></button><div class="brand">Outback Enquiries</div></div><div class="clock"><b id="clk">Mon 9 am</b><span id="left">Deadline Sunday 5 pm</span><div class="bar"><i id="barf"></i></div></div></header>
+<main class="wrap">
+<section class="mapbox"><svg id="map" viewBox="0 0 850 710" role="img" aria-label="Map of Australia showing your trail"></svg></section>
+<section class="panel"><div id="city"><p class="who">Waiting for your first case…</p></div><nav class="tabs" id="tabs" aria-label="Actions"></nav><div id="view"></div></section>
+</main>
+<div id="ov" class="ov" hidden><div class="ovc" id="ovc" role="dialog" aria-modal="true"></div></div>
+<script>
+{
+const C=[
+{id:'syd',n:'Sydney',s:'NSW',la:-33.87,lo:151.21,d:'Australia’s biggest city, wrapped around one of the world’s great harbours.',l:'a white tile from the Opera House sails',c:['wanted to climb the big steel “Coathanger” bridge','asked for tickets to a show under the white sails on Bennelong Point','was asking about the ferry to Manly','wanted a good spot for the New Year’s Eve fireworks over the harbour','asked for directions to Bondi Beach']},
+{id:'mel',n:'Melbourne',s:'VIC',la:-37.81,lo:144.96,d:'Victoria’s capital: trams, laneway coffee and a serious obsession with sport.',l:'the Melbourne Cup',c:['wanted a ticket to the Boxing Day Test at the ’G','asked which tram goes past Flinders Street Station','wanted to see the horse race that stops the nation','wanted a flat white in graffiti-covered Hosier Lane','asked about a cruise on the Yarra River']},
+{id:'bne',n:'Brisbane',s:'QLD',la:-27.47,lo:153.03,d:'Queensland’s sunny capital, strung along a snaking river.',l:'the State of Origin shield',c:['wanted to cuddle a koala at Lone Pine','asked about the man-made beach at South Bank','wanted to climb the Story Bridge','was off to a State of Origin game at Suncorp Stadium','asked how often the CityCat ferries run']},
+{id:'per',n:'Perth',s:'WA',la:-31.95,lo:115.86,d:'The most isolated big city on Earth, on the Swan River facing the Indian Ocean.',l:'a solid-gold black swan statue',c:['asked about the Bell Tower by the river','asked about the view from Kings Park','was checking sunset times at Cottesloe Beach','asked about the train to Fremantle','grumbled about the long drive across the Nullarbor']},
+{id:'adl',n:'Adelaide',s:'SA',la:-34.93,lo:138.6,d:'South Australia’s capital, the “City of Churches”, ringed by parklands and vineyards.',l:'the secret pie floater recipe',c:['wanted to taste shiraz in the Barossa Valley','asked about Fringe festival tickets','ordered a pie floater, pea soup and all','asked about the tram to Glenelg','wanted to climb the roof of the big oval beside the River Torrens']},
+{id:'hba',n:'Hobart',s:'TAS',la:-42.88,lo:147.33,d:'Tasmania’s harbour capital, sheltering under kunanyi / Mount Wellington.',l:'a priceless artwork from MONA',c:['wanted to watch the yachts finish the big race that starts in Sydney on Boxing Day','asked about MONA, the underground art museum','wanted to drive up kunanyi / Mount Wellington','went shopping at Salamanca Market','asked about the ferry to Bruny Island']},
+{id:'drw',n:'Darwin',s:'NT',la:-12.46,lo:130.84,d:'The Top End’s tropical capital, closer to Asia than to Sydney.',l:'the golden tooth of a giant crocodile',c:['wanted to go to the Mindil Beach sunset market','asked about cage diving with saltwater crocodiles','was worried about wet-season thunderstorms','asked about the ferry to the Tiwi Islands','wanted to learn about Cyclone Tracy']},
+{id:'cbr',n:'Canberra',s:'ACT',la:-35.28,lo:149.13,d:'The nation’s purpose-built capital, laid out around a big man-made lake.',l:'a one-of-a-kind coin from the Royal Australian Mint',c:['wanted to watch Question Time at Parliament House','asked about the Australian War Memorial','wanted to see the hot-air balloons at dawn','asked about a lake named after an American architect','asked where Australia’s coins are made']},
+{id:'cns',n:'Cairns',s:'QLD',la:-16.92,lo:145.77,d:'Tropical gateway to the Great Barrier Reef and the Daintree.',l:'a rare blue coral',c:['wanted to snorkel the Great Barrier Reef','asked about the Skyrail cable car to Kuranda','wanted to see the Daintree Rainforest','had a swim in the Esplanade Lagoon','was hoping to spot a cassowary']},
+{id:'tsv',n:'Townsville',s:'QLD',la:-19.26,lo:146.82,d:'North Queensland’s biggest city, under the red rock of Castle Hill.',l:'a cannon from the wreck of HMS Pandora',c:['wanted to run up Castle Hill','asked about the ferry to Magnetic Island','went for a stroll along the Strand','had a North Queensland Cowboys ticket','asked about the wreck of HMS Pandora']},
+{id:'asp',n:'Alice Springs',s:'NT',la:-23.7,lo:133.88,d:'Red Centre town in the MacDonnell Ranges, right in the middle of the continent.',l:'the trophy from the Henley-on-Todd boat race',c:['wanted to race a bottomless boat down a dry riverbed','asked about the Royal Flying Doctor Service base','wanted to hike the Larapinta Trail','asked about the School of the Air','had a map of the MacDonnell Ranges']},
+{id:'ulu',n:'Yulara (Uluru)',s:'NT',la:-25.24,lo:130.99,d:'Desert resort town beside Uluru and Kata Tjuta.',l:'the master switch for the Field of Light',c:['wanted to watch a giant red rock change colour at sunset','asked about the domes of Kata Tjuta','wanted to see the Field of Light','asked about the Anangu cultural centre','asked how long the drive from Alice Springs takes']},
+{id:'bme',n:'Broome',s:'WA',la:-17.96,lo:122.24,d:'Kimberley pearling town, famous for camel rides and sunsets.',l:'a giant South Sea pearl',c:['wanted a camel ride on Cable Beach','asked when the “Staircase to the Moon” appears','asked about the old pearl luggers','wanted to see dinosaur footprints at Gantheaume Point','asked about Sun Pictures, the old outdoor cinema']},
+{id:'kal',n:'Kalgoorlie',s:'WA',la:-30.75,lo:121.47,d:'Gold-rush city on the desert edge, home of the Super Pit.',l:'a gold nugget the size of a meat pie',c:['wanted to peer into the Super Pit','asked about the prospector Paddy Hannan','asked about the pipeline that pumps water 500 km from Perth','wanted to play two-up','talked about striking it rich in the Goldfields']},
+{id:'cpd',n:'Coober Pedy',s:'SA',la:-29.01,lo:134.75,d:'Opal capital of the world, where people live underground to beat the heat.',l:'the town’s biggest opal',c:['wanted a room in an underground hotel','asked about “noodling” for opals','asked about the underground churches','talked about a moonscape where sci-fi films were shot','asked about the Dog Fence']},
+{id:'bkh',n:'Broken Hill',s:'NSW',la:-31.95,lo:141.47,d:'Silver City of the outback, where a mining giant was born.',l:'a bar of pure silver',c:['asked about the silver, lead and zinc mines','wanted to see the Living Desert Sculptures','asked about the ghost town of Silverton','had set the watch half an hour behind Sydney time','asked about Pro Hart’s gallery']},
+{id:'gc',n:'Gold Coast',s:'QLD',la:-28,lo:153.43,d:'Glittering strip of high-rises, surf beaches and theme parks.',l:'the Commonwealth Games baton',c:['wanted to surf at Surfers Paradise','asked about the theme parks','asked where to find the Meter Maids','wanted to go up the SkyPoint tower','asked about the point break at Burleigh Heads']},
+{id:'twb',n:'Toowoomba',s:'QLD',la:-27.56,lo:151.95,d:'The Garden City, perched on top of the Great Dividing Range.',l:'the prize rose from the Carnival of Flowers',c:['was in town for the Carnival of Flowers','asked about the steep range drive up from the coast','asked about the Japanese Garden','wanted to see the view from Picnic Point','talked about Darling Downs farmland']},
+{id:'blt',n:'Ballarat',s:'VIC',la:-37.56,lo:143.85,d:'Grand gold-rush city, where the Eureka rebellion broke out.',l:'the Eureka Flag',c:['wanted to pan for gold at Sovereign Hill','asked about the Eureka Stockade','asked about the Welcome Nugget','asked about rowing on Lake Wendouree','kept humming about the Southern Cross flag of 1854']},
+{id:'lst',n:'Launceston',s:'TAS',la:-41.43,lo:147.14,d:'Tasmania’s northern city at the head of the Tamar River.',l:'a priceless bottle of Tamar Valley pinot',c:['wanted to walk through Cataract Gorge','asked about the chairlift over the gorge','asked about Tamar Valley wineries','asked about the old brewery by the river','came off the overnight ferry at Devonport']},
+{id:'isa',n:'Mount Isa',s:'QLD',la:-20.73,lo:139.49,d:'Outback mining city with the biggest rodeo in the Southern Hemisphere.',l:'the rodeo’s golden belt buckle',c:['wanted to ride a bull at the big August rodeo','asked about the copper mines','asked about the underground hospital','asked about the Riversleigh fossils','asked about the road north to the Gulf']},
+{id:'lrc',n:'Longreach',s:'QLD',la:-23.44,lo:144.25,d:'Central-west Queensland town where a famous airline grew up.',l:'a stockman’s whip from the Hall of Fame',c:['wanted to stand on the wing of a jumbo jet parked in the outback','asked about the Stockman’s Hall of Fame','asked about the Qantas Founders Museum','asked about a sunset cruise on the Thomson River','talked about the old drovers']},
+{id:'phd',n:'Port Hedland',s:'WA',la:-20.31,lo:118.61,d:'Pilbara port that ships out mountains of iron ore.',l:'a small mountain of iron ore',c:['wanted to watch the two-kilometre ore trains','asked about the giant ore ships','asked about the huge white salt piles','wanted to see flatback turtles nesting','talked about the red dirt of the Pilbara']},
+{id:'esp',n:'Esperance',s:'WA',la:-33.86,lo:121.89,d:'South-coast town with some of the whitest sand in the world.',l:'a chunk of the Skylab space station',c:['wanted to see kangaroos lounging on Lucky Bay beach','asked about a lake that turns pink','asked about the islands of the Recherche Archipelago','asked about Skylab crashing nearby in 1979','asked about the Great Ocean Drive on WA’s south coast']},
+{id:'alb',n:'Albany',s:'WA',la:-35.02,lo:117.88,d:'WA’s oldest European settlement, on King George Sound.',l:'a harpoon from the old whaling station',c:['asked about the Anzac convoy that sailed from here in 1914','wanted to see The Gap and Natural Bridge','asked about the old whaling station','asked about the replica of the brig Amity','asked about climbing in the Stirling Range']},
+{id:'mtg',n:'Mount Gambier',s:'SA',la:-37.83,lo:140.78,d:'Volcano town on the Limestone Coast.',l:'a bucket of the Blue Lake',c:['wanted to see a crater lake that turns bright blue in summer','asked about the sunken garden in a sinkhole','asked about the extinct volcano','asked about cave diving','asked about Coonawarra wineries']},
+{id:'dbo',n:'Dubbo',s:'NSW',la:-32.25,lo:148.6,d:'Central West hub with an open-range zoo.',l:'the zoo’s prize-winning rhino',c:['wanted to cycle around an open-range zoo','asked about the old gaol and its gallows','asked about the Macquarie River','asked about the Western Plains Cultural Centre','talked about the Western Plains']},
+{id:'wga',n:'Wagga Wagga',s:'NSW',la:-35.11,lo:147.37,d:'Riverina city on the Murrumbidgee, so good they named it twice.',l:'the Riverina’s golden wheat sheaf',c:['wanted a swim at the Murrumbidgee river beach','asked about Riverina farmland','asked about a city whose name means “place of many crows”','asked about the RAAF base','said the town’s name twice, just for fun']},
+{id:'byr',n:'Byron Bay',s:'NSW',la:-28.64,lo:153.61,d:'Laid-back beach town at the mainland’s most easterly point.',l:'the lighthouse lens from the cape',c:['wanted to be first on the mainland to see the sunrise','asked about the lighthouse on the cape','asked about Bluesfest tickets','wanted to surf The Pass','asked about the hinterland markets']},
+{id:'jab',n:'Jabiru (Kakadu)',s:'NT',la:-12.67,lo:132.83,d:'Town in the heart of Kakadu’s World Heritage wetlands.',l:'the key to the crocodile-shaped hotel',c:['wanted to see ancient rock art at Ubirr','asked about Jim Jim Falls','asked about the Yellow Water billabong cruise','asked about a hotel shaped like a crocodile','wanted to see flocks of magpie geese']},
+{id:'kth',n:'Katherine',s:'NT',la:-14.46,lo:132.26,d:'Outback river town beside spectacular sandstone gorges.',l:'a canoe from Nitmiluk Gorge',c:['wanted to canoe through Nitmiluk Gorge','asked about the thermal springs','asked about Edith Falls','asked about the old Overland Telegraph station','talked about the big cattle stations nearby']},
+{id:'tmw',n:'Tamworth',s:'NSW',la:-31.09,lo:150.93,d:'Country music capital of Australia.',l:'a Golden Guitar award',c:['wanted a photo with the Big Golden Guitar','was in town for the January country music festival','asked about the Roll of Renown','wanted to busk on Peel Street','asked about the Australian Equine Centre']},
+{id:'mrv',n:'Margaret River',s:'WA',la:-33.95,lo:115.07,d:'South-west wine and surf country.',l:'a vintage bottle of cabernet',c:['asked about chardonnay cellar doors','wanted to surf the big south-west swells','asked about limestone caves full of stalactites','asked about the lighthouse where two oceans meet','asked about the giant karri trees']},
+{id:'exm',n:'Exmouth',s:'WA',la:-21.93,lo:114.13,d:'Gateway to Ningaloo Reef on North West Cape.',l:'a whale shark’s tracking tag',c:['wanted to swim with whale sharks','asked about Ningaloo Reef','asked about the gorges of Cape Range','asked about the tall naval radio towers on the cape','asked about a reef you can snorkel straight off the beach']},
+{id:'thi',n:'Thursday Island',s:'QLD',la:-10.58,lo:142.22,d:'Torres Strait island just off the very tip of Cape York.',l:'a cannon from Green Hill Fort',c:['asked about the Torres Strait Islands','asked about an old fort built for fear of a Russian invasion','asked about flying into Horn Island next door','asked about the pearl divers’ cemetery','asked about the Torres Strait Islander flag']},
+{id:'bdg',n:'Bendigo',s:'VIC',la:-36.76,lo:144.28,d:'Gold-rush city that’s home to a giant Chinese dragon.',l:'a golden scale from a processional dragon',c:['asked about the world’s longest imperial Chinese dragon','wanted to go down the Central Deborah gold mine','asked about the talking trams','was in town for the Easter Fair','asked about the grand old Shamrock Hotel']},
+{id:'mmia',n:'Monkey Mia',s:'WA',la:-25.79,lo:113.72,d:'Shark Bay beach where wild dolphins swim right up to your toes.',l:'the dolphin-feeding bucket',c:['wanted to feed the wild dolphins at the water’s edge','asked about the Shark Bay World Heritage Area','asked about the red dirt of the Peron Peninsula','wanted to see Shell Beach, made of billions of tiny shells','asked about dugongs grazing in the seagrass']},
+{id:'rot',n:'Rottnest Island',s:'WA',la:-32,lo:115.52,d:'Car-free island off the west coast, famous for grinning quokkas.',l:'the Wadjemup Lighthouse lamp',c:['wanted a selfie with a smiling quokka','hired a bike, because cars aren’t allowed','asked about the ferry from Fremantle','wanted to snorkel in the Basin','asked about the Wadjemup Lighthouse']},
+{id:'tap',n:'Twelve Apostles',s:'VIC',la:-38.66,lo:143.1,d:'Giant limestone stacks along the Great Ocean Road, battered by the Southern Ocean.',l:'a chunk of limestone stack',c:['wanted to see giant limestone stacks standing in the sea','asked about driving the Great Ocean Road','asked about the Loch Ard Gorge shipwreck','wanted a helicopter ride over the coast','asked how many of the stacks are still standing']},
+{id:'kat',n:'Katoomba',s:'NSW',la:-33.71,lo:150.31,d:'Mountain town on the edge of the Blue Mountains, looking out over the Three Sisters.',l:'the brake lever from the Scenic Railway',c:['wanted to see the Three Sisters rock formation','asked about the steepest passenger railway in the world','asked why the mountains look blue from a distance','wanted to walk down the Giant Stairway','asked about the train up from Sydney']},
+{id:'kis',n:'Kangaroo Island',s:'SA',la:-35.8,lo:137.2,d:'Wild island off South Australia, with sea lions and strange granite boulders.',l:'a jar of rare Ligurian honey',c:['wanted to see the Remarkable Rocks','asked about sea lions lazing at Seal Bay','asked about the car ferry from Cape Jervis','asked about the island’s pure-bred Ligurian bees','wanted to see the seals at Admirals Arch']},
+{id:'hyd',n:'Hyden (Wave Rock)',s:'WA',la:-32.44,lo:118.9,d:'Wheatbelt town beside a granite cliff shaped like a giant breaking wave.',l:'the Wave Rock visitor book',c:['wanted to surf a wave made of solid rock','asked about a 2.7-billion-year-old granite cliff','asked about the rock called Hippo’s Yawn','asked about the Wheatbelt back roads','wanted to see the stripes on a stone wave']},
+{id:'crm',n:'Cradle Mountain',s:'TAS',la:-41.68,lo:145.95,d:'Jagged peaks and alpine lakes in Tasmania’s wild highlands.',l:'the Overland Track logbook',c:['wanted to walk around Dove Lake','asked about the six-day Overland Track','wanted to see wombats grazing at dusk','asked about the jagged dolerite peaks','packed for snow, even in summer']},
+{id:'kga',n:'K’gari (Fraser Island)',s:'QLD',la:-25.25,lo:153.15,d:'The world’s largest sand island, with beach highways and freshwater lakes.',l:'the bell from the Maheno shipwreck',c:['wanted to drive a 4WD along 75 Mile Beach','asked about the rusty Maheno shipwreck','wanted to swim in the blue water of Lake McKenzie','asked whether the dingoes really steal your lunch','asked about the biggest sand island on Earth']},
+{id:'wsd',n:'Whitsundays',s:'QLD',la:-20.27,lo:148.72,d:'Seventy-four tropical islands and the dazzling white sand of Whitehaven Beach.',l:'a jar of Whitehaven’s pure white sand',c:['wanted to see the swirling sands of Whitehaven Beach','asked about sailing around 74 islands','asked about the Hill Inlet lookout','asked about the heart-shaped reef','wanted to hire a yacht from Airlie Beach']},
+{id:'cyk',n:'Cape York',s:'QLD',la:-10.69,lo:142.53,d:'The very top of mainland Australia, at the end of a long red-dirt track.',l:'the famous “tip of Australia” sign',c:['wanted to stand on the northernmost point of the mainland','asked about the Old Telegraph Track','asked about crossing crocodile rivers in a 4WD','asked about the Jardine River ferry','wanted to drive as far north as the road goes']},
+{id:'phi',n:'Phillip Island',s:'VIC',la:-38.49,lo:145.23,d:'Island across a bridge from Melbourne, home of the penguin parade.',l:'the MotoGP winner’s trophy',c:['wanted to watch little penguins waddle ashore at dusk','asked about the MotoGP racetrack','asked about the Nobbies boardwalk','asked about the fur seals on Seal Rocks','asked about the bridge at San Remo']},
+{id:'par',n:'Port Arthur',s:'TAS',la:-43.15,lo:147.85,d:'Convict-era ruins on the Tasman Peninsula.',l:'the key to the old penitentiary',c:['asked about the old convict settlement','wanted to go on a lantern-lit ghost tour','asked about the Isle of the Dead','asked about the towering Tasman Peninsula sea cliffs','asked about the guard dogs that once lined Eaglehawk Neck']},
+{id:'str',n:'Strahan',s:'TAS',la:-42.15,lo:145.33,d:'Harbour town on Tasmania’s wild west coast.',l:'a plank of ancient Huon pine',c:['wanted to ride the West Coast Wilderness Railway','asked about a cruise up the Gordon River','asked about the convict ruins on Sarah Island','asked about Hells Gates at the harbour mouth','asked where to buy Huon pine']},
+{id:'thr',n:'Thredbo (Kosciuszko)',s:'NSW',la:-36.5,lo:148.3,d:'Ski village under Mount Kosciuszko, the roof of Australia.',l:'the summit marker from Mount Kosciuszko',c:['wanted to climb the highest mountain in Australia','asked about the chairlift up to the range','packed skis and a snowboard','asked about the Snowy Mountains Scheme','asked where the Murray River begins']},
+{id:'lrg',n:'Lightning Ridge',s:'NSW',la:-29.43,lo:147.98,d:'Outback opal town famous for rare black opals.',l:'a black opal the size of a golf ball',c:['asked where to find black opals','wanted to follow the car-door tours','asked about the hot artesian bore baths','asked about opalised dinosaur bones','talked about fossicking through the mine dumps']},
+{id:'pks',n:'Parkes',s:'NSW',la:-33.14,lo:148.17,d:'Central West town with a giant radio telescope in a sheep paddock.',l:'the receiver from the Dish',c:['wanted to see the giant radio telescope known as “the Dish”','asked about the dish that beamed the Moon landing to the world','was in town for the Elvis festival','asked about the Newell Highway','talked about listening for pulsars']},
+{id:'cfh',n:'Coffs Harbour',s:'NSW',la:-30.3,lo:153.11,d:'Banana-growing coast town, home of a very big banana.',l:'the Big Banana’s stalk',c:['wanted a photo with the Big Banana','asked about the jetty and Muttonbird Island','asked about the banana plantations on the hills','asked about the Solitary Islands marine park','wanted a chocolate-dipped frozen banana']},
+{id:'bdb',n:'Bundaberg',s:'QLD',la:-24.87,lo:152.35,d:'Sugar town near the southern end of the Great Barrier Reef.',l:'the secret ginger beer recipe',c:['asked about the sugar cane fields','wanted to see loggerhead turtles hatching at Mon Repos','asked about the old sugar mill','asked about the aviator Bert Hinkler','asked where the famous ginger beer is brewed']},
+{id:'hvb',n:'Hervey Bay',s:'QLD',la:-25.29,lo:152.85,d:'Seaside town where humpback whales rest on their way south.',l:'a humpback whale’s barnacle',c:['wanted to see humpback whales breaching','asked about the long Urangan Pier','asked about the calm water of the Great Sandy Strait','asked when whale-watching season starts','wanted to ride the Esplanade bike path']},
+{id:'win',n:'Winton',s:'QLD',la:-22.39,lo:143.04,d:'Outback dinosaur country, where “Waltzing Matilda” was first sung.',l:'a dinosaur thigh bone',c:['wanted to see dinosaur bones at the Age of Dinosaurs museum','asked where “Waltzing Matilda” was first performed','asked about the dinosaur stampede footprints at Lark Quarry','asked about the outback film festival','wanted to play the Musical Fence']},
+{id:'bvl',n:'Birdsville',s:'QLD',la:-25.9,lo:139.35,d:'Tiny outback town on the edge of the Simpson Desert.',l:'the trophy from the desert races',c:['wanted a cold drink at the famous old pub','was in town for the September horse races in the desert','wanted to climb the Big Red sand dune','asked about the dirt track south to Marree','asked about crossing the Simpson Desert']},
+{id:'ckt',n:'Cooktown',s:'QLD',la:-15.46,lo:145.25,d:'Far North Queensland town where Cook’s Endeavour was patched up in 1770.',l:'the anchor from the Endeavour',c:['asked where the Endeavour was beached for repairs in 1770','asked about the Grassy Hill lighthouse','was in town for the re-enactment festival','asked about fishing the Endeavour River','asked about the Palmer River gold rush']},
+{id:'cvt',n:'Cervantes (The Pinnacles)',s:'WA',la:-30.5,lo:115.07,d:'Crayfishing town beside the Pinnacles, a desert of limestone spires.',l:'a pinnacle from the Pinnacles',c:['wanted to see thousands of limestone pillars in yellow sand','asked about the Pinnacles Desert drive','asked about the rock lobster boats','asked about the stromatolites in Lake Thetis','asked about Nambung National Park']},
+{id:'bsl',n:'Busselton',s:'WA',la:-33.65,lo:115.35,d:'Seaside town with a timber jetty almost two kilometres long.',l:'the jetty train’s whistle',c:['wanted to walk the longest timber jetty in the Southern Hemisphere','asked about the underwater observatory at the end of the jetty','asked about the little jetty train','asked about the calm water of Geographe Bay','was in town for the Ironman race']},
+{id:'knx',n:'Kununurra (Lake Argyle)',s:'WA',la:-15.78,lo:128.74,d:'Kimberley farming town beside the huge Lake Argyle.',l:'a pink diamond',c:['asked about Lake Argyle, the giant dam','asked about the mango and sandalwood farms','asked about the pink diamonds from the old Argyle mine','asked about the Ord River irrigation scheme','asked about the freshwater crocs in the lake']},
+{id:'pnl',n:'Purnululu (Bungle Bungle)',s:'WA',la:-17.5,lo:128.4,d:'World Heritage range of striped beehive domes in the Kimberley.',l:'a striped stone from the beehive domes',c:['wanted to see beehive-shaped domes striped orange and black','asked about Cathedral Gorge','asked about Echidna Chasm','asked about a scenic flight over the domes','asked about the rough 4WD track in']},
+{id:'pln',n:'Port Lincoln',s:'SA',la:-34.72,lo:135.86,d:'Fishing town on the Eyre Peninsula, tuna capital of Australia.',l:'a prize bluefin tuna',c:['wanted to cage-dive with great white sharks','asked about the tuna fishing fleet','asked about swimming with sea lions','asked about Coffin Bay oysters','talked about the Eyre Peninsula']},
+{id:'mil',n:'Mildura',s:'VIC',la:-34.19,lo:142.16,d:'Sunny Murray River city of oranges, grapes and paddle steamers.',l:'the paddle steamer’s brass bell',c:['wanted a paddle-steamer cruise through the river locks','asked about the citrus and grape farms','asked about the Perry Sandhills','asked where to buy dried fruit','asked about the ancient footprints at Lake Mungo']},
+{id:'ech',n:'Echuca',s:'VIC',la:-36.13,lo:144.75,d:'Historic Murray River port lined with old paddle steamers.',l:'the wheel of the oldest paddle steamer',c:['wanted to see the historic red-gum wharf','asked about the oldest working paddle steamer','asked about the twin town across the river in NSW','asked about Australia’s biggest inland port of the 1800s','asked about the Barmah red-gum forest']},
+{id:'lhi',n:'Lord Howe Island',s:'NSW',la:-31.55,lo:159.08,d:'Tiny volcanic island in the Tasman Sea with the world’s southernmost coral reef.',l:'the airstrip windsock',c:['wanted to climb Mount Gower','asked about the island that only lets 400 visitors stay at once','asked about Ball’s Pyramid, the tallest sea stack in the world','wanted to feed the fish at Ned’s Beach','asked about the little plane from Sydney']},
+{id:'nsa',n:'Noosa',s:'QLD',la:-26.39,lo:153.09,d:'Sunshine Coast resort town with a national park on its headland.',l:'a vintage longboard',c:['wanted to surf the point breaks','asked about the shops on Hastings Street','asked about the coastal walk through the headland national park','asked about the everglades upriver','asked about koalas in the headland trees']},
+{id:'stp',n:'Steep Point',s:'WA',la:-26.15,lo:113.16,d:'Wild cliffs at the most westerly point of mainland Australia.',l:'the “most westerly point” sign',c:['wanted to stand on the most westerly point of the mainland','asked about the Zuytdorp Cliffs','asked about the rough 4WD track to the tip','asked about fishing for big game off the cliffs','asked about the ferry to Dirk Hartog Island']},
+{id:'wpr',n:'Wilsons Promontory',s:'VIC',la:-39.04,lo:146.38,d:'Granite headlands and wild beaches at the mainland’s southern tip.',l:'the lighthouse keeper’s logbook',c:['wanted to stand on the most southerly point of the mainland','asked about the sand that squeaks at Squeaky Beach','asked about the campground at Tidal River','asked about the hike to the old lighthouse','asked about the granite mountains of “the Prom”']}
+];
+const byId=Object.fromEntries(C.map(c=>[c.id,c]));
+'syd E temp 1|mel E cool 1|bne E warm 1|per W warm 1|adl C temp 1|hba E cool 1|drw C trop 1|cbr E cool 0|cns E trop 1|tsv E trop 1|asp C desert 0|ulu C desert 0|bme W trop 1|kal W desert 0|cpd C desert 0|bkh C desert 0|gc E warm 1|twb E temp 0|blt E cool 0|lst E cool 0|isa E desert 0|lrc E desert 0|phd W desert 1|esp W temp 1|alb W cool 1|mtg C cool 0|dbo E temp 0|wga E temp 0|byr E warm 1|jab C trop 0|kth C trop 0|tmw E temp 0|mrv W temp 1|exm W desert 1|thi E trop 1|bdg E cool 0|mmia W desert 1|rot W warm 1|tap E cool 1|kat E cool 0|kis C temp 1|hyd W temp 0|crm E cool 0|kga E warm 1|wsd E trop 1|cyk E trop 1|phi E cool 1|par E cool 1|str E cool 1|thr E alpine 0|lrg E desert 0|pks E temp 0|cfh E warm 1|bdb E warm 1|hvb E warm 1|win E desert 0|bvl E desert 0|ckt E trop 1|cvt W warm 1|bsl W temp 1|knx W trop 0|pnl W trop 0|pln C temp 1|mil E desert 0|ech E temp 0|lhi L warm 1|nsa E warm 1|stp W desert 1|wpr E cool 1'.split('|').forEach(r=>{const [id,tz,z,co]=r.split(' ');Object.assign(byId[id],{tz,z,co:co==='1'})});
+const STATE={NSW:['New South Wales','a waratah','platypus','Premier State','league'],VIC:['Victoria','a sprig of common heath','Leadbeater’s possum','Garden State','afl'],QLD:['Queensland','a Cooktown orchid','koala','Sunshine State','league'],WA:['Western Australia','a red-and-green kangaroo paw','numbat','Wildflower State','afl'],SA:['South Australia','a Sturt’s desert pea','hairy-nosed wombat','Festival State','afl'],TAS:['Tasmania','a Tasmanian blue gum leaf','Tasmanian devil','Apple Isle','afl'],NT:['the Northern Territory','a Sturt’s desert rose','red kangaroo','Territory','afl'],ACT:['the ACT','a royal bluebell','gang-gang cockatoo','Bush Capital','league']};
+const TZN={W:'Western',C:'Central',E:'Eastern',L:'Lord Howe'};
+const CLIM={trop:['bought insect repellent and asked about the wet season','asked if it really rains every afternoon up there'],desert:['stocked up on water and a fly net','bought a wide hat and three litres of water'],warm:['packed boardies and a sun hat','said {P} was after some winter sunshine'],temp:['packed a jumper and a raincoat, just in case','said {P} wanted mild weather, nothing too hot'],cool:['bought a beanie and thermal socks','asked where to buy a proper winter coat'],alpine:['bought snow chains for the car','asked where to hire skis']};
+const GANG='the Galah Gang';
+const SUS=[
+{id:'col',n:'Skipper Col Barnacle',role:'Retired trawler skipper who “borrows” anything that floats',sex:'Male',hair:'Grey',hobby:'Fishing',veh:'4WD',feat:'Tattoo',skin:'#e0ac69',lk:'captain'},
+{id:'gle',n:'Nana Glenda Glitz',role:'Glamorous granny with very sticky fingers',sex:'Female',hair:'Grey',hobby:'Cricket',veh:'Campervan',feat:'Gold rings',skin:'#ffdbac',lk:'nana'},
+{id:'nig',n:'Professor Nigel Pipette',role:'Absent-minded scientist and bird nerd',sex:'Male',hair:'Brown',hobby:'Birdwatching',veh:'Scooter',feat:'Zinc cream',skin:'#f1c27d',lk:'prof'},
+{id:'daz',n:'Dazza Dingo',role:'Bushman and the gang’s muscle',sex:'Male',hair:'Red',hobby:'Footy',veh:'Ute',feat:'Akubra hat',skin:'#f1c27d',lk:'bush'},
+{id:'jet',n:'Jet Thunderbolt',role:'Punk getaway rider',sex:'Female',hair:'Purple',hobby:'Skateboarding',veh:'Motorbike',feat:'Mirrored sunnies',skin:'#c68642',lk:'punk'},
+{id:'vin',n:'Vinnie Spruiker',role:'Smooth-talking con man',sex:'Male',hair:'Black',hobby:'Footy',veh:'Convertible',feat:'Gold rings',skin:'#c68642',lk:'spiv'},
+{id:'kyl',n:'Kylie Wombatt',role:'Gap-year backpacker who never left',sex:'Female',hair:'Blonde',hobby:'Surfing',veh:'4WD',feat:'Mirrored sunnies',skin:'#f1c27d',lk:'pack'},
+{id:'bru',n:'Chef Bruno Lamington',role:'Bush-tucker chef who cooks the books',sex:'Male',hair:'Brown',hobby:'Fishing',veh:'Convertible',feat:'Gap-toothed grin',skin:'#e0ac69',lk:'chef'},
+{id:'tas',n:'Tash “Glitch” Goanna',role:'Hacker who cracks the gang’s safes',sex:'Female',hair:'Purple',hobby:'Skateboarding',veh:'Scooter',feat:'Gap-toothed grin',skin:'#8d5524',lk:'hack'},
+{id:'mac',n:'Macca Gumleaf',role:'Laid-back surfer and lookout',sex:'Male',hair:'Blonde',hobby:'Surfing',veh:'Campervan',feat:'Zinc cream',skin:'#e0ac69',lk:'surf'},
+{id:'sha',n:'Shazza Krumpet',role:'Explorer who maps every heist',sex:'Female',hair:'Red',hobby:'Birdwatching',veh:'Motorbike',feat:'Akubra hat',skin:'#ffdbac',lk:'expl'},
+{id:'nar',n:'Narelle Snagsby',role:'Fast bowler and getaway driver',sex:'Female',hair:'Black',hobby:'Cricket',veh:'Ute',feat:'Tattoo',skin:'#8d5524',lk:'crick'}];
+const TR={sex:['Female','Male'],hair:['Red','Blonde','Black','Brown','Grey','Purple'],hobby:['Surfing','Fishing','Cricket','Footy','Birdwatching','Skateboarding'],veh:['Ute','Motorbike','Campervan','4WD','Scooter','Convertible'],feat:['Akubra hat','Tattoo','Zinc cream','Gold rings','Mirrored sunnies','Gap-toothed grin']};
+const TL={sex:'Sex',hair:'Hair',hobby:'Hobby',veh:'Vehicle',feat:'Feature'};
+const TC={hair:{Red:['had a shock of red hair','was a proper redhead, freckles and all'],Blonde:['had sun-bleached blonde hair','had a mop of blonde hair'],Black:['had jet-black hair','had slicked-back black hair'],Brown:['had messy brown hair','had mousy brown hair'],Grey:['had a head of silver-grey hair','had hair as grey as a galah’s wing'],Purple:['had spiky purple hair','had hair dyed bright purple']},
+hobby:{Surfing:['had a surfboard under one arm','kept going on about the swell'],Fishing:['kept bragging about the barra that got away','had a fishing rod poking out of {Pp} bag'],Cricket:['wouldn’t stop talking about the Test score','was practising cover drives with a cricket bat'],Footy:['was wearing a footy scarf, in this heat','kept handballing a footy against the wall'],Birdwatching:['had binoculars round {Pp} neck and kept pointing at galahs','was ticking off birds in a little notebook'],Skateboarding:['had a skateboard tucked under one arm','did a kickflip off the front step']},
+veh:{Ute:['drove off in a dusty old ute','had a ute with a dog box on the back'],Motorbike:['roared off on a motorbike','left a motorbike helmet on the counter'],Campervan:['was sleeping in a beat-up campervan','had a campervan with curtains in the windows'],'4WD':['had a mud-caked 4WD with a snorkel','was driving a 4WD with a rooftop tent'],Scooter:['zipped off on a little scooter','parked a tiny scooter out front'],Convertible:['drove off in a flashy convertible, roof down','had a shiny convertible parked out the front']},
+feat:{'Akubra hat':['wore a battered Akubra hat','never took off a sweat-stained Akubra'],Tattoo:['had a kookaburra tattoo on one arm','had a tattoo peeking out of {Pp} sleeve'],'Zinc cream':['had a stripe of zinc cream across the nose','had zinc cream on {Pp} nose, bright as a traffic light'],'Gold rings':['had a gold ring on every finger','jangled with gold rings'],'Mirrored sunnies':['wore mirrored sunnies, even indoors','had mirrored sunnies pushed up on {Pp} head'],'Gap-toothed grin':['had a big gap-toothed grin','whistled through a gap in {Pp} front teeth']}};
+const PL=[
+['pub','the publican',['{Pc} sank a schooner at the bar.','{Pc} shouted the whole bar a round, then didn’t pay.','{Pc} sat in the corner doing the crossword in pen.']],
+['servo','the servo attendant',['{Pc} filled up and paid cash.','{Pc} bought a sausage roll and three maps.','{Pc} asked for the air hose, then forgot to use it.']],
+['bakery','the baker',['{Pc} bought a dozen lamingtons.','{Pc} ordered a vanilla slice and ate it in two bites.','{Pc} asked if the pies were made today. Cheeky.']],
+['surf club','a lifesaver',['{Pc} was hanging round between the flags.','{Pc} asked where the rips were. Suspicious.','{Pc} bought a raffle ticket and didn’t leave a phone number.']],
+['newsagent','the newsagent',['{Pc} bought a scratchie and a map.','{Pc} read every newspaper and bought none.','{Pc} asked if we had any postcards without kangaroos on them.']],
+['post office','the postie',['{Pc} posted a suspicious-looking parcel.','{Pc} sent a postcard to {Px}.','{Pc} asked how much it costs to post something “heavy and shiny”.']],
+['caravan park','the caravan park manager',['{Pc} checked out before sunrise.','{Pc} booked a powered site and never turned up.','{Pc} borrowed the camp kitchen’s frying pan.']],
+['RSL club','an old digger at the bar',['{Pc} won the meat raffle, cheeky beggar.','{Pc} sat through the whole bingo night without a single number.','{Pc} beat me at pool. Twice.']],
+['library','the librarian',['{Pc} borrowed an atlas and never brought it back.','{Pc} spent all morning on the computers.','{Pc} shushed ME. In my own library.']],
+['visitor centre','a volunteer guide',['{Pc} grabbed a pile of brochures.','{Pc} asked about every tour but booked none.','{Pc} took twelve free maps. Twelve!']],
+['pie shop','the pie shop owner',['{Pc} had a pie with sauce, standing up.','{Pc} ordered the curry pie and complained it was hot.','{Pc} paid in five-cent pieces.']],
+['bowls club','a lawn bowler',['{Pc} bowled a few ends, barefoot.','{Pc} joined in on barefoot bowls and won the meat tray.','{Pc} kept asking which bowl was worth the most.']],
+['train station','the station master',['{Pc} spent ages reading the timetable.','{Pc} asked for a one-way ticket, then changed {Pp} mind.','{Pc} sat on the platform eating a Chiko Roll.']],
+['airport','a baggage handler',['{Pc} had a lot of luggage for one person.','{Pc} checked in a suitcase that clanked.','{Pc} asked if we had a back door.']],
+['fish and chip shop','the fryer',['{Pc} ordered flake and chips.','{Pc} asked for extra chicken salt.','{Pc} fed half the chips to the seagulls.']],
+['chemist','the pharmacist',['{Pc} bought travel-sickness tablets.','{Pc} bought six bottles of insect repellent.','{Pc} asked for something to calm the nerves.']],
+['hardware store','a bloke in the paint aisle',['{Pc} bought a shovel and a torch. Make of that what you will.','{Pc} bought rope, bolt cutters and a sausage.','{Pc} asked for a “very quiet” drill.']],
+['footy club','the canteen lady',['{Pc} grabbed a snag in bread.','{Pc} bought a pie and booed the umpire.','{Pc} asked if the trophy cabinet was locked.']]];
+const OPEN=['Yeah, I saw your suspect.','Fair dinkum, a dodgy-looking type came through here.','Let me think… yep, I remember.','Funny you should ask.','Too right, I had a yarn with them.','Ooh, I wondered when the police would turn up.','You mean the shifty one? Yeah.','Crikey, word gets around fast.','Strewth, that one? Hard to forget.','Righto, here’s what I know.','I told my sister there was something off about them.','Can’t miss a stranger in a town this size.'];
+const NOPE=['Sorry, mate. Haven’t seen anyone like that.','Nah, nobody unusual round here. Quiet as a Tuesday.','Can’t help you, love. Haven’t seen a soul.','Never seen ’em. You might be barking up the wrong gum tree.','Nope. Only strangers this week were a couple of grey nomads.','Nobody new. Just the usual crowd and a very confused emu.','Wrong town, I reckon. Nothing exciting happens here.','No idea, sorry. Have you tried asking somewhere else?','The only suspicious character round here is my brother-in-law.','Haven’t seen anyone. Mind you, I wasn’t looking.','Nope. Busiest it got was when the bread delivery came.','You’ve lost me, detective. No strangers here.'];
+const WARN=['Strewth, detective! Someone shifty was in here not ten minutes ago.','Keep your eyes peeled, they’re hiding somewhere in town. Got your warrant ready?','You’re hot on their heels, mate. They were just here.','Quick, they went that way! Well, one of those ways.','They’re still in town, I’d bet my ute on it.','I saw them duck round the back. You’re close!'];
+const LMT=['{Pc} #.','{Pc} also #.','Then {P} #.','I reckon {P} #.','Overheard {Po} too: {P} #.','Thing is, {P} #.','And get this: {P} #.','Before {P} left, {P} #.'];
+const TRT=['Oh, and {P} #.','Couldn’t miss {Po}: {P} #.','Funny thing, {P} #.','Hard to forget, too. {Pc} #.','Now that you mention it, {P} #.','Can’t say much else, except {P} #.','You’ll know {Po} when you see {Po}: {P} #.'];
+const CLOSE=['Hope that helps.','Good luck, detective.','Now, are you buying anything?','That’s all I know, promise.','Don’t tell anyone I told you.','Catch ’em for me, would you?','Anyway, my pie’s getting cold.','Reckon that’s worth a reward?'];
+const GT={
+ state:['{Pc} asked me for a road map of #s.','{Pc} wanted to know the speed limits in #s.','{Pc} was flicking through a #s travel guide.'],
+ dir:['{Pc} said {P} was heading #d, about #k km.','{Pc} asked how long it takes to drive #k km #d.','{Pc} pointed #d and said “#k k’s to go”.'],
+ animal:['{Pc} bought a postcard with a #a on it.','{Pc} bought a soft-toy #a as a souvenir.','{Pc} was reading a book about the #a.'],
+ nick:['{Pc} said {P} was off to the #n.','{Pc} kept humming a song about the #n.','{Pc} asked if it was true what they say about the #n.'],
+ tz:['{Pc} asked what time it’d be where {P} was going. I told {Po}: #t time.','{Pc} set {Pp} watch to #t time.'],
+ flower:['{Pc} had #f pinned to {Pp} shirt.','{Pc} was sketching #f in a notebook.'],
+ coast1:['{Pc} grabbed a beach towel on the way out.','{Pc} bought a new pair of swimmers.','{Pc} asked about the tides where {P} was going.'],
+ coast0:['{Pc} said {P} wouldn’t need {Pp} swimmers where {P} was going.','{Pc} said {P} was heading a long way from any beach.'],
+ league:['{Pc} was swotting up on rugby league rules.','{Pc} asked who’d win State of Origin this year.'],
+ afl:['{Pc} was swotting up on the rules of Aussie Rules.','{Pc} asked which AFL team to barrack for where {P} was going.']};
+const VERB={fly:'Flew from',bus:'Took the coach from',car:'Drove from'};
+const ISL={hba:'tas',lst:'tas',crm:'tas',par:'tas',str:'tas',thi:'fly',lhi:'fly',rot:'rot',kis:'kis',kga:'kga'};
+const FER={tas:[11,90,180,'the Spirit of Tasmania across Bass Strait'],rot:[2,30,70,'the ferry to Rottnest'],kis:[2,30,70,'the ferry to Kangaroo Island'],kga:[2,30,70,'the barge to K’gari']};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DEAD=6*24+17;
+const RANKS=['Rookie','Constable','Senior Constable','Sergeant','Detective Sergeant','Inspector','Commissioner'];
+const store={get(k,d){try{const v=localStorage.getItem('oe_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('oe_'+k,JSON.stringify(v))}catch(e){}}};
+let solved=store.get('solved',0),pname=store.get('name','');
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const fmt=t=>{const d=Math.floor(t/24),h=t%24;return DAYS[Math.min(d,6)]+' '+(h%12||12)+(h<12?' am':' pm')};
+const km=(a,b)=>{const r=Math.PI/180,dl=(b.la-a.la)*r,dn=(b.lo-a.lo)*r,x=Math.sin(dl/2)**2+Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const hrs=(a,b)=>Math.max(1,Math.round(1+km(a,b)/650));
+const adj=t=>{const h=t%24;return h>=23?t+24-h+7:h<7?t+7-h:t};
+const rank=()=>Math.min(RANKS.length-1,solved);
+const rankName=()=>(RANKS[rank()]+' '+pname).trim();
+const $=id=>document.getElementById(id);
+const map=$('map'),ov=$('ov'),ovc=$('ovc');
+let S=null,tab='look',msg='',busy=false;
+
+/* ---------- map ---------- */
+const X=lo=>(lo-112.5)*17.8,Y=la=>(-9.5-la)*20;
+const MAIN=[[142.53,-10.69],[143.5,-12.6],[144.5,-14.2],[145.3,-15.5],[145.8,-16.9],[146.1,-18.3],[146.8,-19.25],[148.2,-20],[149.2,-21.1],[150,-22.2],[150.8,-23.2],[151.3,-23.9],[152.4,-24.8],[153.2,-25.2],[153.1,-26.4],[153.4,-27.4],[153.5,-28],[153.64,-28.64],[153.4,-29.4],[153.15,-30.3],[152.9,-31.4],[151.8,-32.9],[151.3,-33.85],[150.9,-34.4],[150.75,-35.1],[150.2,-35.7],[149.95,-37.07],[149.98,-37.5],[148,-37.9],[147,-38.6],[146.4,-39.13],[145.4,-38.5],[144.6,-38.3],[143.5,-38.86],[142.5,-38.4],[141.6,-38.35],[140.6,-38.05],[139.75,-37.17],[139.3,-36.3],[138.9,-35.56],[138.1,-35.6],[138.5,-34.9],[138.1,-34.2],[137.5,-34.8],[136.9,-35.25],[137.5,-34],[137.8,-32.5],[137,-33.7],[135.9,-34.7],[135.2,-33.6],[134.2,-32.7],[133.7,-32.1],[132.5,-31.95],[131.1,-31.5],[128.9,-31.7],[126,-32.3],[124,-33],[121.9,-33.86],[119.5,-34.4],[117.9,-35.05],[116.5,-35],[115.15,-34.37],[115,-33.53],[115.6,-33.3],[115.7,-31.95],[115.1,-30.5],[114.6,-28.78],[114.1,-27.7],[113.4,-26.4],[113.65,-24.88],[113.5,-23.2],[114,-21.8],[115.1,-21.6],[116.7,-20.6],[118.6,-20.3],[120.5,-19.7],[122.2,-17.95],[122.9,-16.4],[123.6,-17.2],[124.4,-16.1],[125.2,-14.6],[126.6,-13.9],[126.9,-13.7],[128.1,-15],[129.4,-14.9],[129.8,-13.6],[130.8,-12.4],[131.3,-12.1],[132.2,-11.3],[133,-11.9],[134.5,-12],[135.9,-12],[136.8,-12.2],[135.9,-13.4],[135.4,-14.6],[136,-15.3],[137.5,-16.2],[139,-17],[140.8,-17.5],[141.4,-16.3],[141.6,-14.5],[141.6,-13.3],[141.85,-12.65],[142.1,-11.6]];
+const TAS=[[144.65,-40.7],[145.9,-41],[146.6,-41.15],[147.9,-40.85],[148.3,-40.95],[148.3,-42],[147.95,-43],[147.6,-43.1],[146.9,-43.6],[146,-43.5],[145.3,-42.4],[144.7,-41.4]];
+const BORD=[[[129,-14.9],[129,-31.7]],[[129,-26],[141,-26],[141,-38.06]],[[138,-16.6],[138,-26]],[[141,-29],[148.9,-29],[150.5,-28.6],[152,-28.3],[153.55,-28.17]],[[141,-34.1],[142.4,-34.6],[143.4,-35.3],[144.8,-36.1],[146,-36],[147,-36.1],[148.2,-36.8],[149.98,-37.5]]];
+const path=(p,z)=>p.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('')+(z?'Z':'');
+const KIS=[[136.55,-35.75],[137,-35.6],[137.6,-35.65],[138.1,-35.75],[137.8,-35.95],[137.2,-36.05],[136.6,-35.95]],KGA=[[153,-25.02],[153.22,-24.7],[153.37,-24.85],[153.3,-25.4],[153.12,-25.8],[153.02,-25.5]],LHI=[[159.0,-31.5],[159.12,-31.48],[159.12,-31.6],[159.02,-31.6]];
+const land=path(MAIN,1)+path(TAS,1)+path(KIS,1)+path(KGA,1)+path(LHI,1);
+const ST=[['WA',121,-25.5],['NT',133.4,-19.5],['SA',134.6,-29.6],['QLD',144,-22.5],['NSW',145.8,-32.4],['VIC',143.4,-37.1]];
+map.innerHTML=`<defs><radialGradient id="sg" cx="45%" cy="35%" r="80%"><stop offset="0" style="stop-color:var(--sea2)"/><stop offset="1" style="stop-color:var(--sea)"/></radialGradient><linearGradient id="lg" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" style="stop-color:var(--landT)"/><stop offset="1" style="stop-color:var(--land)"/></linearGradient></defs>
+<rect width="850" height="710" fill="url(#sg)"/>
+<text class="sea" x="24" y="560">Indian Ocean</text><text class="sea" x="222" y="34">Timor Sea</text><text class="sea" x="690" y="120" text-anchor="end">Coral Sea</text><text class="sea" x="790" y="560" text-anchor="end">Tasman Sea</text><text class="sea" x="250" y="640">Southern Ocean</text>
+<path class="shadow" d="${land}" transform="translate(7,9)"/><path class="land" d="${land}" fill="url(#lg)"/>
+<path class="bd" d="${BORD.map(b=>path(b)).join('')}"/>
+${ST.map(s=>`<text class="st" x="${X(s[1]).toFixed(0)}" y="${Y(s[2]).toFixed(0)}" text-anchor="middle">${s[0]}</text>`).join('')}
+${C.map(c=>`<circle class="town" cx="${X(c.lo).toFixed(1)}" cy="${Y(c.la).toFixed(1)}" r="4.5"/>`).join('')}
+<g id="dyn"></g>`;
+const dyn=$('dyn');
+const lbl=(c,txt)=>{const x=X(c.lo),y=Y(c.la),r=x>560;return `<text class="lbl" x="${(x+(r?-16:16)).toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="${r?'end':'start'}">${txt}</text>`};
+function drawDyn(){
+  if(!S){dyn.innerHTML='';return}
+  const cur=byId[S.cur],cx=X(cur.lo).toFixed(1),cy=Y(cur.la).toFixed(1);
+  let h=`<polyline class="trail" points="${S.trail.map(id=>X(byId[id].lo).toFixed(1)+','+Y(byId[id].la).toFixed(1)).join(' ')}"/>`;
+  if(tab==='go'&&!S.over)h+=S.opts.map(id=>{const c=byId[id],x=X(c.lo).toFixed(1),y=Y(c.la).toFixed(1);return `<g data-a="pick" data-v="${id}" role="button" aria-label="Show ways to get to ${c.n}"><circle class="hit" cx="${x}" cy="${y}" r="26"/><circle class="opt" cx="${x}" cy="${y}" r="10"/></g>`+lbl(c,c.n)}).join('');
+  h+=`<circle class="pulse" cx="${cx}" cy="${cy}" r="12"/><circle class="cur" cx="${cx}" cy="${cy}" r="11"/>`+(tab==='go'?'':lbl(cur,cur.n));
+  dyn.innerHTML=h;
+}
+function fly(a,b,m,cb){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){cb();return}
+  busy=true;const x0=X(a.lo),y0=Y(a.la),x1=X(b.lo),y1=Y(b.la),lift=m==='fly'?Math.hypot(x1-x0,y1-y0)*.18:0;
+  dyn.innerHTML=dyn.innerHTML.replace(/<g data-a="pick"[\s\S]*?<\/g>/g,'');
+  const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('r','9');p.setAttribute('class','plane');dyn.appendChild(p);
+  const t0=performance.now(),D=m==='fly'?1000:1600;
+  const step=n=>{const r=Math.min(1,(n-t0)/D),k=.5-Math.cos(Math.PI*r)/2;p.setAttribute('cx',x0+(x1-x0)*k);p.setAttribute('cy',y0+(y1-y0)*k-Math.sin(Math.PI*k)*lift);if(r<1)requestAnimationFrame(step);else{busy=false;cb()}};
+  requestAnimationFrame(step);
+}
+
+/* ---------- game ---------- */
+function newCase(){
+  const len=4+Math.floor(rank()/2),route=makeRoute(len);
+  S={route,thief:pick(SUS),i:0,cur:route[0].id,t:9,loot:route[0].l,visited:{},locs:{},said:{},opts:[],notes:[],known:{},warrant:null,trail:[route[0].id],tq:shuffle(['hair','hobby','veh','feat']),tqi:0,over:false,decks:{},cash:Math.round((200+260*(len-1))/50)*50,wsel:{sex:'',hair:'',hobby:'',veh:'',feat:''}};
+  msg='';arrive(route[0].id);
+}
+const role=()=>S.cur===S.route[S.i].id?(S.i===S.route.length-1?'final':'good'):'wrong';
+function makeRoute(len){
+  for(let t=0;t<300;t++){const r=[pick(C)];while(r.length<len){const last=r[r.length-1],cand=C.filter(c=>!r.includes(c)&&km(last,c)>=300).sort((a,b)=>km(last,a)-km(last,b)).slice(0,6);if(!cand.length)break;r.push(pick(cand))}if(r.length===len)return r}
+  return shuffle(C).slice(0,len);
+}
+const r10=n=>Math.round(n/10)*10;
+function legs(a,b){
+  const d=km(a,b),ia=ISL[a.id]||'m',ib=ISL[b.id]||'m',o=[{m:'fly',name:'Fly',h:Math.round(2.5+d/700),$:r10(100+d*.2)}];
+  if(ia!==ib&&(ia==='fly'||ib==='fly')){o.push({m:'bus',name:'Coach',na:'No road'},{m:'car',name:'Drive',na:'No road'});return o}
+  const fs=ia===ib?[]:[ia,ib].filter(g=>g!=='m'),fh=fs.reduce((t,g)=>t+FER[g][0],0),dh=d/80,sea=fs.map(g=>FER[g][3]).join(' and ');
+  o.push({m:'bus',name:'Coach',h:Math.round(2+d/65)+fh,$:r10(30+d*.08+fs.reduce((t,g)=>t+FER[g][1],0)),sea});
+  o.push({m:'car',name:'Drive',h:Math.round(dh+Math.floor(dh/10)*9)+fh,$:r10(60+d*.14+fs.reduce((t,g)=>t+FER[g][2],0)),sea});
+  return o;
+}
+let PR={};
+const fill=t=>t.replace(/\{(\w+)\}/g,(m,k)=>PR[k]);
+function deck(k,a){const d=S.decks[k]||(S.decks[k]=[]);if(!d.length)d.push(...shuffle(a));return d.pop()}
+function gen(from,to){
+  const st=STATE[to.s],x=X(to.lo)-X(from.lo),y=Y(from.la)-Y(to.la),b=(Math.atan2(x,y)*180/Math.PI+360)%360;
+  const dir=['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(b/45)%8];
+  const d=Math.max(100,Math.round(km(from,to)/100)*100).toLocaleString('en-AU');
+  const G=(t,m)=>{let s=deck('g'+t,GT[t]);for(const k in m)s=s.split('#'+k).join(m[k]);return s};
+  return [
+    {lv:0,s:G('state',{s:st[0]})},
+    {lv:1,s:G('dir',{d:dir,k:d})},
+    {lv:1,s:G('animal',{a:st[2]})},
+    {lv:1,s:G('nick',{n:st[3]})},
+    {lv:1,s:G('tz',{t:TZN[to.tz]})},
+    {lv:2,s:G('flower',{f:st[1]})},
+    {lv:2,s:'{Pc} '+deck('cl'+to.z,CLIM[to.z])+'.'},
+    {lv:2,s:G(to.co?'coast1':'coast0',{})},
+    {lv:2,s:G(st[4],{})}
+  ];
+}
+function say(ro,locs){
+  PR=S.thief.sex==='Female'?{P:'she',Pc:'She',Pp:'her',Po:'her',Px:'herself'}:{P:'he',Pc:'He',Pp:'his',Po:'him',Px:'himself'};
+  if(ro==='wrong')return [0,1,2].map(()=>({q:deck('nope',NOPE)}));
+  const intro=k=>{const r=Math.random();return r<.5?fill(deck('pl'+locs[k][0],locs[k][2])):r<.85?deck('open',OPEN):''};
+  const close=()=>Math.random()<.3?' '+deck('close',CLOSE):'';
+  const trait=()=>{const t=S.tq[S.tqi++%4],v=S.thief[t];return {t,s:fill(deck('trt',TRT)).replace('#',fill(deck('tc'+t+v,TC[t][v])))}};
+  const out=[];
+  if(ro==='good'){
+    const cur=byId[S.cur],nx=S.route[S.i+1],r=rank(),nl=r<2?2:1,g=gen(cur,nx);
+    const lm=shuffle(nx.c).slice(0,nl).map(c=>fill(deck('lmt',LMT)).replace('#',c));
+    let gs;
+    if(r<2)gs=shuffle(g.filter(x=>x.lv<2)).slice(0,3-nl);
+    else if(r<4)gs=shuffle(g.filter(x=>x.lv>0)).slice(0,3-nl);
+    else{const h=pick(g.filter(x=>x.lv===2));gs=[h,pick(g.filter(x=>x.lv>0&&x!==h))]}
+    const lines=shuffle([...lm,...gs.map(x=>fill(x.s))]),tr=shuffle([0,1,2]).slice(0,2);
+    for(let k=0;k<3;k++){const o={q:[intro(k),lines[k]].filter(Boolean).join(' ')};if(tr.includes(k)){const t=trait();o.t=t.t;o.q+=' '+t.s}o.q+=close();out.push(o)}
+  }else{
+    const hide=rnd(3);
+    for(let k=0;k<3;k++){if(k===hide){out.push({thief:true});continue}const t=trait();out.push({q:deck('warn',WARN)+' '+t.s,t:t.t})}
+  }
+  return out;
+}
+function arrive(id){
+  S.cur=id;
+  if(!S.locs[id])S.locs[id]=shuffle(PL.filter(p=>p[0]!=='surf club'||byId[id].co)).slice(0,3);
+  if(!S.visited[id])S.visited[id]=[];
+  const ro=role();
+  if(!S.said[id])S.said[id]=say(ro,S.locs[id]);
+  const ex=new Set(S.route.map(c=>c.id));ex.add(id);
+  const real=ro==='good'?S.route[S.i+1]:ro==='wrong'?S.route[S.i]:null;
+  const here=byId[id],pool=C.filter(c=>!ex.has(c.id)).sort((a,b)=>km(here,a)-km(here,b)),n=real?3:4;
+  const dec=[...shuffle(pool.slice(0,8)).slice(0,n-1),pick(pool.slice(8))];
+  S.opts=shuffle(real?[real,...dec]:dec).map(c=>c.id);
+  tab='look';
+}
+function advance(h){
+  const before=S.t;S.t=adj(S.t+h);S.slept=S.t-before>h;
+  if(S.t>DEAD){end(false,'time');return false}
+  return true;
+}
+function inv(k){
+  const v=S.visited[S.cur];if(v.includes(k))return;
+  const s=S.said[S.cur][k],p=S.locs[S.cur][k],cost=[2,3,4][v.length];
+  v.push(k);
+  if(!advance(cost))return;
+  if(s.thief){arrest(p);return}
+  S.notes.push({c:byId[S.cur].n,p:p[0],q:s.q});
+  if(s.t)S.known[s.t]=S.thief[s.t];
+  msg=S.slept?'Long day. You kipped at the local motel and started again at 7 am.':'';
+  render();
+}
+function go(id,m){
+  const from=byId[S.cur],to=byId[id],o=legs(from,to).find(x=>x.m===m);
+  if(!o||o.na||o.$>S.cash)return;
+  if(role()==='good'&&id===S.route[S.i+1].id)S.i++;
+  S.cash-=o.$;
+  fly(from,to,m,()=>{
+    if(!advance(o.h))return;
+    S.trail.push(id);arrive(id);
+    msg=`${VERB[m]} ${from.n} to ${to.n}: ${o.h} hours, $${o.$}.`+(o.sea?` That includes ${o.sea}.`:'')+(S.slept?' You kipped at a motel overnight.':'');
+    render();window.scrollTo({top:0,behavior:'smooth'});
+    const ro=role(),need=ro==='good'?S.route[S.i+1]:ro==='wrong'?S.route[S.i]:null;
+    if(need&&legs(to,need).every(x=>x.na||x.$>S.cash))end(false,'broke');
+  });
+}
+const matches=()=>SUS.filter(s=>Object.keys(TR).every(k=>!S.wsel[k]||s[k]===S.wsel[k]));
+function wres(){const m=matches();return `<p class="mt">${m.length===1?'One match. Ready to issue.':m.length?m.length+' gang members match. Keep digging.':'Nobody in the gang matches that.'}</p>
+${lineup(m)}<button class="big" data-a="issue"${m.length===1?'':' disabled'}>Issue warrant</button>${S.warrant?`<p class="wnow">Warrant out for <b>${S.warrant}</b></p>`:''}`;
+}
+function issue(){const m=matches();if(m.length===1){S.warrant=m[0].n;msg='Warrant issued for '+m[0].n+'.';render()}}
+function arrest(p){if(!S.warrant)end(false,'nowarrant',p);else if(S.warrant!==S.thief.n)end(false,'wrong',p);else end(true,'',p)}
+function end(win,why,p){
+  S.over=true;const th=S.thief,c=byId[S.cur],r0=rank();let h;
+  if(win){solved++;store.set('solved',solved);const up=rank()>r0;
+    h=`<p class="tag win">Case closed · ${fmt(S.t)}</p><h2>Gotcha!</h2><p class="lead">You collared <b>${th.n}</b> sneaking out the back of the ${p[0]} in ${c.n}, with ${S.loot} stuffed in a backpack.</p>${up?`<p>You’ve been promoted to <b>${RANKS[rank()]}</b>. Next case covers more ground.</p>`:''}`}
+  else if(why==='time')h=`<p class="tag lose">Out of time</p><h2>The trail’s gone cold</h2><p class="lead">It’s past Sunday 5 pm. <b>${th.n}</b> has gone bush with ${S.loot}.</p>`;
+  else if(why==='broke')h=`<p class="tag lose">Out of money</p><h2>Stony broke</h2><p class="lead">You can’t afford to follow the trail any further from ${c.n}. <b>${th.n}</b> got away with ${S.loot}.</p>`;
+  else if(why==='nowarrant')h=`<p class="tag lose">Suspect escaped</p><h2>No warrant, no arrest</h2><p class="lead">You cornered <b>${th.n}</b> at the ${p[0]} in ${c.n}, but without a warrant you had to let them walk.</p>`;
+  else h=`<p class="tag lose">Wrong warrant</p><h2>Wrong larrikin</h2><p class="lead">You cornered <b>${th.n}</b> in ${c.n}, but your warrant named ${S.warrant}. The thief strolled off, whistling.</p>`;
+  h=`<div class="scene ${tint(S.t%24)}">${scene(c)}</div>`+h+`<div class="rv"><div class="rvf">${gimg(th)}<span class="stamp ${win?'won':'lost'}">${win?'Nabbed':'Got away'}</span></div><div><b>${th.n}</b><p>${th.role}.</p><p class="veh"><img src="gang/veh-${vk(th.veh)}.webp" alt="" width="200" height="120">${th.veh}</p></div></div>`;
+  h+=`<p class="rk">The thief: ${th.sex}, ${th.hair.toLowerCase()} hair, into ${th.hobby.toLowerCase()}, ${th.feat.toLowerCase()}. Drives a ${th.veh==='4WD'?'4WD':th.veh.toLowerCase()}.<br>Their route: ${S.route.map(c=>c.n).join(' → ')}</p><button class="big" data-a="next">Next case</button>`;
+  render();showOv(h);
+}
+
+/* ---------- town art ---------- */
+const tint=h=>h<5||h>=20?'t-night':h<8?'t-dawn':h>=17?'t-dusk':'';
+const scene=c=>`<img src="img/${c.id}.jpg" alt="Cartoon of ${c.n}" width="300" height="110">`;
+
+/* ---------- gang art ---------- */
+const vk=v=>v.toLowerCase();
+const gimg=(s,lazy)=>`<img src="gang/${s.id}.webp" alt="${s.n}" width="300" height="625"${lazy?' loading="lazy"':''}>`;
+const card=(s,dim)=>`<figure class="mug${dim?' dim':''}"><div class="mugp">${gimg(s,1)}</div><figcaption><b>${s.n}</b><span class="veh"><img src="gang/veh-${vk(s.veh)}.webp" alt="" width="200" height="120">${s.veh}</span></figcaption></figure>`;
+const lineup=(match)=>`<div class="lineup" tabindex="0" aria-label="The ${GANG} lineup">${(match?[...SUS].sort((a,b)=>match.includes(b)-match.includes(a)):SUS).map(s=>card(s,match&&!match.includes(s))).join('')}</div>`;
+
+/* ---------- render ---------- */
+let lastScene='';
+function showOv(h){ovc.innerHTML=h;ov.hidden=false;ovc.scrollTop=0;const f=ovc.querySelector('input,button');if(f)f.focus({preventScroll:true})}
+function intro(){showOv(`<img class="gangpic" src="gang/lineup.webp" alt="The Galah Gang lined up against a height chart" width="1200" height="400"><h1>Outback Enquiries</h1><p class="lead">A gang of light-fingered larrikins is pinching Australia’s treasures. Chase them town to town, work out who did it, and nab them before Sunday 5 pm.</p><label for="nm">Detective’s name</label><input id="nm" maxlength="24" autocomplete="off" value="${esc(pname)}" placeholder="Your name"><p class="rk">Rank: <b>${RANKS[rank()]}</b> · Cases solved: ${solved}</p><ol class="how"><li><b>Investigate:</b> ask the locals. Their gossip hints at the thief’s next town and what they look like.</li><li><b>Travel:</b> fly, catch a coach or drive to the town the clues point to. Flights are fast but chew through your budget. If nobody has seen anything, you took a wrong turn, so head back.</li><li><b>Warrant:</b> enter what you know until only one gang member matches.</li><li><b>Watch the clock:</b> every question and flight costs hours, and you stop to sleep at 11 pm.</li></ol><button class="big" data-a="start">Take the case</button>`)}
+function brief(){const c=S.route[0];showOv(`<div class="scene">${scene(c)}</div><p class="tag">Crime report · ${fmt(S.t)}</p><h2>Treasure nicked in ${c.n}!</h2><p class="lead">${cap(S.loot)} has been stolen. Witnesses saw a ${S.thief.sex==='Female'?'woman':'man'} slipping away from the scene.</p><p>${esc(rankName())}, you have until <b>Sunday 5 pm</b> to follow the thief through ${S.route.length-1} more towns and make an arrest. Your travel budget is <b>$${S.cash.toLocaleString('en-AU')}</b>. Don’t forget the warrant.</p><h3>Meet ${GANG}</h3><p class="hint">One of these twelve did it. Swipe through the lineup and remember who’s who.</p>${lineup()}<button class="big" data-a="road">Hit the road</button>`)}
+function render(){
+  if(!S)return;
+  const left=Math.max(0,DEAD-S.t);
+  $('clk').textContent=fmt(S.t);$('left').textContent=`${left}h left · $${S.cash.toLocaleString('en-AU')} budget`;$('barf').style.width=(left/(DEAD-9)*100).toFixed(1)+'%';
+  const c=byId[S.cur];
+  const fresh=lastScene!==S.cur+S.trail.length;lastScene=S.cur+S.trail.length;
+  $('city').innerHTML=`<div class="scene ${tint(S.t%24)}${fresh?' new':''}">${scene(c)}</div><p class="who">${esc(rankName())} · chasing ${esc(S.loot)}</p><h2>${c.n} <span>${c.s}</span></h2><p class="desc">${c.d}</p>${msg?`<p class="msg">${esc(msg)}</p>`:''}`;
+  $('tabs').innerHTML=[['look','Investigate'],['go','Travel'],['warrant','Warrant'],['notes','Notebook']].map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${tab===k?'on':''}" aria-pressed="${tab===k}">${l}${k==='warrant'&&S.warrant?'<i>issued</i>':''}${k==='notes'&&S.notes.length?`<i>${S.notes.length} clues</i>`:''}</button>`).join('');
+  $('view').innerHTML=view();
+  drawDyn();
+}
+function view(){
+  const cur=byId[S.cur];
+  if(tab==='look'){
+    const v=S.visited[S.cur],L=S.locs[S.cur],said=S.said[S.cur],cost=[2,3,4][v.length];
+    return L.map((p,k)=>{const done=v.includes(k);return `<div class="place"><div class="ph"><b>${cap(p[0])}</b>${done?'':`<button data-a="inv" data-v="${k}">Ask ${p[1]}<span>${cost}h</span></button>`}</div>${done&&!said[k].thief?`<p class="q">“${esc(said[k].q)}”<small>${cap(p[1])}</small></p>`:''}</div>`}).join('')+(v.length===3?'<p class="hint">You’ve asked everyone here. Check your notebook, then pick a destination under Travel.</p>':'');
+  }
+  if(tab==='go')return `<div class="dests">${S.opts.map(id=>{const c=byId[id],d=r10(km(cur,c)).toLocaleString('en-AU');return `<div class="dest" id="d-${id}"><div class="dh"><b>${c.n}</b><span>${c.s} · ${d} km</span></div><div class="modes">${legs(cur,c).map(o=>o.na?`<button disabled><b>${o.name}</b><small>${o.na}</small></button>`:`<button data-a="go" data-v="${id}" data-m="${o.m}"${o.$>S.cash?' disabled':''}><b>${o.name}</b><em>${o.h}h · $${o.$}</em><small>${o.$>S.cash?'Can’t afford':'arrive '+fmt(adj(S.t+o.h))}</small></button>`).join('')}</div></div>`}).join('')}</div><p class="hint">Flights are quick but dear, coaches are cheap but slow, and driving suits shorter hops. Tap a yellow dot on the map to jump to a town.</p>`;
+  if(tab==='warrant'){
+    return `<div class="wgrid">${Object.keys(TR).map(k=>`<label>${TL[k]}<select data-w="${k}"><option value="">Unknown</option>${TR[k].map(o=>`<option${S.wsel[k]===o?' selected':''}>${o}</option>`).join('')}</select></label>`).join('')}</div><div id="wres">${wres()}</div>`;
+  }
+  const chips=Object.keys(TR).map(k=>{const v=k==='sex'?S.thief.sex:S.known[k];return `<span class="chip${v?'':' unk'}">${TL[k]}: <b>${v||'?'}</b></span>`}).join('');
+  return `<h3>What we know about the thief</h3><div class="chips">${chips}</div><h3>Clues</h3>${S.notes.length?`<ul class="log">${S.notes.slice().reverse().map(n=>`<li><small>${n.c} · ${cap(n.p)}</small>“${esc(n.q)}”</li>`).join('')}</ul>`:'<p class="hint">No clues yet. Go ask the locals.</p>'}<h3>Your trail</h3><p>${S.trail.map(id=>byId[id].n).join(' → ')}</p>`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||busy)return;const a=b.dataset.a,v=b.dataset.v;
+  if(a==='start'){pname=($('nm').value||'').trim().slice(0,24);store.set('name',pname);newCase();render();brief()}
+  else if(a==='road'){ov.hidden=true;render()}
+  else if(a==='next'){newCase();render();brief()}
+  else if(S&&!S.over&&ov.hidden){if(a==='tab'){tab=v;msg='';render()}else if(a==='inv')inv(+v);else if(a==='go')go(v,b.dataset.m);else if(a==='pick'){const el=$('d-'+v);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200)}}else if(a==='issue')issue()}
+});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.w;if(k&&S){S.wsel[k]=e.target.value;$('wres').innerHTML=wres()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nm'){const b=ovc.querySelector('[data-a="start"]');if(b)b.click()}});
+intro();
+}
+</script>
+<script src="/games/games.js" defer></script>
+</body></html>
