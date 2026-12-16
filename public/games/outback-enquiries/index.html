@@ -106,6 +106,9 @@ h3{font:800 16px var(--sans);margin:16px 0 8px}
 .lbl{font:800 27px var(--sans);fill:#fff;paint-order:stroke;stroke:#2b1206;stroke-width:7;stroke-linejoin:round;pointer-events:none}
 @keyframes pl{from{transform:scale(1);opacity:.95}to{transform:scale(2.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){.scene.new{animation:none}.pulse{animation:none;opacity:0}.bar i{transition:none}}
+.stats-opt{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:14px 0 3px;color:var(--mute)}
+.stats-opt input{width:18px;min-height:18px;height:18px;flex:none;margin:2px 0 0}
+.stats-note{display:block;font-size:12px;color:var(--mute);margin:0 0 12px}
 </style></head><body>
 <header class="top"><div style="display:flex;align-items:center;gap:12px"><button id="mr-menu" type="button" aria-label="Games menu"></button><div class="brand">Outback Enquiries</div></div><div class="clock"><b id="clk">Mon 9 am</b><span id="left">Deadline Sunday 5 pm</span><div class="bar"><i id="barf"></i></div></div></header>
 <main class="wrap">
@@ -306,10 +309,12 @@ function fly(a,b,m,cb){
 }
 
 /* ---------- game ---------- */
+function trackGame(event,details){try{window.MarkRoomAnalytics?.track(event,details||{})}catch{}}
 function newCase(){
   const len=4+Math.floor(rank()/2),route=makeRoute(len);
   S={route,thief:pick(SUS),i:0,cur:route[0].id,t:9,loot:route[0].l,visited:{},locs:{},said:{},opts:[],notes:[],known:{},warrant:null,trail:[route[0].id],tq:shuffle(['hair','hobby','veh','feat']),tqi:0,over:false,decks:{},cash:Math.round((200+260*(len-1))/50)*50,wsel:{sex:'',hair:'',hobby:'',veh:'',feat:''}};
   msg='';arrive(route[0].id);
+  trackGame('outback_start');
 }
 const role=()=>S.cur===S.route[S.i].id?(S.i===S.route.length-1?'final':'good'):'wrong';
 function makeRoute(len){
@@ -417,7 +422,9 @@ ${lineup(m)}<button class="big" data-a="issue"${m.length===1?'':' disabled'}>Iss
 function issue(){const m=matches();if(m.length===1){S.warrant=m[0].n;msg='Warrant issued for '+m[0].n+'.';render()}}
 function arrest(p){if(!S.warrant)end(false,'nowarrant',p);else if(S.warrant!==S.thief.n)end(false,'wrong',p);else end(true,'',p)}
 function end(win,why,p){
-  S.over=true;const th=S.thief,c=byId[S.cur],r0=rank();let h;
+  S.over=true;
+  trackGame('outback_finish',{outcome:win?'won':'lost'});
+  const th=S.thief,c=byId[S.cur],r0=rank();let h;
   if(win){solved++;store.set('solved',solved);const up=rank()>r0;
     h=`<p class="tag win">Case closed · ${fmt(S.t)}</p><h2>Gotcha!</h2><p class="lead">You collared <b>${th.n}</b> sneaking out the back of the ${p[0]} in ${c.n}, with ${S.loot} stuffed in a backpack.</p>${up?`<p>You’ve been promoted to <b>${RANKS[rank()]}</b>. Next case covers more ground.</p>`:''}`}
   else if(why==='time')h=`<p class="tag lose">Out of time</p><h2>The trail’s gone cold</h2><p class="lead">It’s past Sunday 5 pm. <b>${th.n}</b> has gone bush with ${S.loot}.</p>`;
@@ -442,7 +449,7 @@ const lineup=(match)=>`<div class="lineup" tabindex="0" aria-label="The ${GANG} 
 /* ---------- render ---------- */
 let lastScene='';
 function showOv(h){ovc.innerHTML=h;ov.hidden=false;ovc.scrollTop=0;const f=ovc.querySelector('input,button');if(f)f.focus({preventScroll:true})}
-function intro(){showOv(`<img class="gangpic" src="gang/lineup.webp" alt="The Galah Gang lined up against a height chart" width="1200" height="400"><h1>Outback Enquiries</h1><p class="lead">A gang of light-fingered larrikins is pinching Australia’s treasures. Chase them town to town, work out who did it, and nab them before Sunday 5 pm.</p><label for="nm">Detective’s name</label><input id="nm" maxlength="24" autocomplete="off" value="${esc(pname)}" placeholder="Your name"><p class="rk">Rank: <b>${RANKS[rank()]}</b> · Cases solved: ${solved}</p><ol class="how"><li><b>Investigate:</b> ask the locals. Their gossip hints at the thief’s next town and what they look like.</li><li><b>Travel:</b> fly, catch a coach or drive to the town the clues point to. Flights are fast but chew through your budget. If nobody has seen anything, you took a wrong turn, so head back.</li><li><b>Warrant:</b> enter what you know until only one gang member matches.</li><li><b>Watch the clock:</b> every question and flight costs hours, and you stop to sleep at 11 pm.</li></ol><button class="big" data-a="start">Take the case</button>`)}
+function intro(){showOv(`<img class="gangpic" src="gang/lineup.webp" alt="The Galah Gang lined up against a height chart" width="1200" height="400"><h1>Outback Enquiries</h1><p class="lead">A gang of light-fingered larrikins is pinching Australia’s treasures. Chase them town to town, work out who did it, and nab them before Sunday 5 pm.</p><label for="nm">Detective’s name</label><input id="nm" maxlength="24" autocomplete="off" value="${esc(pname)}" placeholder="Your name"><p class="rk">Rank: <b>${RANKS[rank()]}</b> · Cases solved: ${solved}</p><ol class="how"><li><b>Investigate:</b> ask the locals. Their gossip hints at the thief’s next town and what they look like.</li><li><b>Travel:</b> fly, catch a coach or drive to the town the clues point to. Flights are fast but chew through your budget. If nobody has seen anything, you took a wrong turn, so head back.</li><li><b>Warrant:</b> enter what you know until only one gang member matches.</li><li><b>Watch the clock:</b> every question and flight costs hours, and you stop to sleep at 11 pm.</li></ol><label class="stats-opt"><input type="checkbox" data-analytics-consent disabled>Share anonymous daily game counts</label><small class="stats-note" data-analytics-status aria-live="polite">Checking settings…</small><p class="stats-note">No player name, clues or case history is collected. <a href="/privacy/">Privacy and settings</a>.</p><button class="big" data-a="start">Take the case</button>`)}
 function brief(){const c=S.route[0];showOv(`<div class="scene">${scene(c)}</div><p class="tag">Crime report · ${fmt(S.t)}</p><h2>Treasure nicked in ${c.n}!</h2><p class="lead">${cap(S.loot)} has been stolen. Witnesses saw a ${S.thief.sex==='Female'?'woman':'man'} slipping away from the scene.</p><p>${esc(rankName())}, you have until <b>Sunday 5 pm</b> to follow the thief through ${S.route.length-1} more towns and make an arrest. Your travel budget is <b>$${S.cash.toLocaleString('en-AU')}</b>. Don’t forget the warrant.</p><h3>Meet ${GANG}</h3><p class="hint">One of these twelve did it. Swipe through the lineup and remember who’s who.</p>${lineup()}<button class="big" data-a="road">Hit the road</button>`)}
 function render(){
   if(!S)return;
@@ -480,5 +487,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nm'){
 intro();
 }
 </script>
+<script src="/analytics.js" defer></script>
 <script src="/games/games.js" defer></script>
 </body></html>
