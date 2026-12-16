@@ -3,13 +3,29 @@
     "fault": "You",
     "rule": "15"
   },
+  "0e413da0.json": {
+    "fault": "You",
+    "rule": "11",
+    "appeals": {
+      "course": {
+        "fault": "You",
+        "rule": "11"
+      }
+    }
+  },
   "25bd1421.json": {
     "fault": null,
     "rule": null
   },
   "36ae2ac2.json": {
     "fault": "Blue",
-    "rule": "11"
+    "rule": "11",
+    "appeals": {
+      "course": {
+        "fault": "Blue",
+        "rule": "11"
+      }
+    }
   },
   "43b0506c.json": {
     "fault": null,
@@ -38,6 +54,16 @@
   "9a112a3a.json": {
     "fault": "Blue",
     "rule": "16.1"
+  },
+  "appeal-course-21.json": {
+    "fault": "You",
+    "rule": "10",
+    "appeals": {
+      "course": {
+        "fault": "Red",
+        "rule": "16.1"
+      }
+    }
   },
   "b9d1d2f7.json": {
     "fault": null,

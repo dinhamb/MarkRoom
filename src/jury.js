@@ -374,13 +374,13 @@ function hear(src, inc, opt) {
       const allow = `Allowing ${f1(react(K))} s to react`;
       if (rt.late || ts >= tc - 0.1) {
         F(acqT, `${N(K)} had ${f1(tc - acqT)} s before the boats met: less than the ${f1(react(K))} s the jury allows to see it and react.`, { key: 'room' });
-        return decide(R, '15', `${N(R)} broke rule 15: ${she(R)} acquired right of way too close for ${N(K)} to keep clear. ${N(K)} is exonerated (rule 43.1(c)).`, [K]);
+        return decide(R, '15', `${N(R)} broke rule 15: ${she(R)} acquired right of way too close for ${N(K)} to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`, [K]);
       }
       if (rt.clear < ROOM + 0.3) {
         const cc = rt.clear >= ROOM;
         F(ts, `${allow}, the best ${N(K)} could then do was ${tw(K === a ? after.A : after.B, rt.off, true)}${rt.slow ? ' and slow down' : ''}, passing ${rt.clear < 0.03 ? 'into contact' : f1(Math.max(0, rt.clear)) + ' m off'}. ${cc ? "That's marginal; the boat acquiring right of way has to show she gave room, so the jury finds she didn't." : `Not enough room to keep clear.`}`,
           { key: 'room', overlay: { kind: 'path', id: K, path: rt.path, t: ts } });
-        return decide(R, '15', `${N(R)} broke rule 15: ${she(R)} acquired right of way and didn't give ${N(K)} room to keep clear. ${N(K)} is exonerated (rule 43.1(c)).`, [K]);
+        return decide(R, '15', `${N(R)} broke rule 15: ${she(R)} acquired right of way and didn't give ${N(K)} room to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`, [K]);
       }
       F(ts, `${allow}, ${N(K)} could have kept clear by ${tw(K === a ? after.A : after.B, rt.off)}${rt.slow ? ' and slowing' : ''}, passing ${f1(rt.clear)} m off. ${N(R)} gave room.`,
         { key: 'room', overlay: { kind: 'path', id: K, path: rt.path, t: ts }, dispute: you(K) ? { label: "I didn't have time", t: ts, overlay: { kind: 'path', id: K, path: rt.path, t: ts },
@@ -401,11 +401,11 @@ function hear(src, inc, opt) {
         if (ts < tc - 0.1 && rt.clear >= ROOM + 0.3) rt = reroom(K, R, tCh, ts, tc + 2, rt, false);
         if (ts >= tc - 0.1) {
           F(tCh, `${N(K)} had ${f1(tc - tCh)} s from ${N(R)}'s course change to the boats meeting: less than the ${f1(react(K))} s the jury allows to react.`, { key: 'room16' });
-          return decide(R, '16.1', `${N(R)} broke rule 16.1: ${she(R)} changed course without giving ${N(K)} room to keep clear. ${N(K)} is exonerated (rule 43.1(c)).`, [K]);
+          return decide(R, '16.1', `${N(R)} broke rule 16.1: ${she(R)} changed course without giving ${N(K)} room to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`, [K]);
         }
         if (rt.clear < ROOM + 0.3) {
           F(ts, `Allowing ${f1(react(K))} s to react, ${N(K)}'s best response (${tw(k, rt.off)}${rt.slow ? ', slowing' : ''}) passes ${f1(Math.max(0, rt.clear))} m off: not enough room.`, { key: 'room16', overlay: { kind: 'path', id: K, path: rt.path, t: ts } });
-          return decide(R, '16.1', `${N(R)} broke rule 16.1: ${she(R)} changed course without giving ${N(K)} room to keep clear. ${N(K)} is exonerated (rule 43.1(c)).`, [K]);
+          return decide(R, '16.1', `${N(R)} broke rule 16.1: ${she(R)} changed course without giving ${N(K)} room to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`, [K]);
         }
         F(ts, `${N(K)} still had room to respond (${tw(k, rt.off)} passes ${f1(rt.clear)} m off).`, { key: 'room16', overlay: { kind: 'path', id: K, path: rt.path, t: ts } });
       }
@@ -463,7 +463,50 @@ function hear(src, inc, opt) {
     }
     return null;
   }
+  // Argument 3 (only if a party raises it): the right-of-way boat changed course and left no time to keep clear (rule 16.1).
+  function courseAppeal() {
+    // The change has to come before K failed to keep clear: R's own avoiding action afterwards doesn't count.
+    const tEnd = Math.min(tc, tFail) - 0.2;
+    const t0 = Math.max(fr[0].t, tc - 10); let best = null, bestGhost = -1e9, heldClear = false;
+    for (let i = idxAt(fr, t0); i < fr.length && fr[i].t <= tEnd - 0.2; i++) {
+      const t = fr[i].t, gm = ghostMin(src, R, K, t, tc + 1.5);
+      bestGhost = Math.max(bestGhost, gm.min);
+      if (gm.min < ROOM + 0.3) continue;                       // holding this course she'd still have come too close
+      const h0 = stAt(fr, i, R).h; let tCh = null, turn = 0;
+      for (let j = i + 1; j < fr.length && fr[j].t <= tEnd; j++) { const dh = Math.abs(norm(stAt(fr, j, R).h - h0)); if (dh > 4 && tCh == null) tCh = fr[j].t; turn = Math.max(turn, dh); }
+      if (tCh == null) { heldClear = true; continue; }
+      // only a change that made things worse for K counts: not a tack (rule 13/15 cover that), not her rounding,
+      // and her actual track came closer to K than holding her course would have
+      if (tackEvents(src, R, tCh - 1, tc).some(e => e.kind === 'tack')) continue;
+      const rr = rounding(src, R, tCh - 0.5, tc); if (rr && rr.port) continue;
+      let actMin = 1e9; for (let j = idxAt(fr, tCh); j < fr.length && fr[j].t <= tc + 1.5; j++) { const p = stAt(fr, j, R), q = stAt(fr, j, K); actMin = Math.min(actMin, hullDist(p.x, p.y, p.h, q.x, q.y, q.h).d); }
+      if (actMin > gm.min - 0.3) continue;
+      best = { t, tCh, gm, turn, gap: hullDist(stAt(fr, idxAt(fr, tCh), K).x, stAt(fr, idxAt(fr, tCh), K).y, stAt(fr, idxAt(fr, tCh), K).h, stAt(fr, idxAt(fr, tCh), R).x, stAt(fr, idxAt(fr, tCh), R).y, stAt(fr, idxAt(fr, tCh), R).h).d };
+    }
+    if (!best && heldClear) return { won: false, t: Math.max(fr[0].t, tc - 3), overlay: { kind: 'ghost', id: R, t: Math.max(fr[0].t, tc - 3) },
+      text: `Appeal: ${N(R)} didn't change course by more than a few degrees before the boats met, so rule 16.1 doesn't come into it. Appeal dismissed.` };
+    if (!best) return { won: false, t: Math.max(fr[0].t, tc - 10), overlay: { kind: 'ghost', id: R, t: Math.max(fr[0].t, tc - 3) },
+      text: `Appeal: had ${N(R)} held her course from any moment in the last ${f1(tc - t0)} s, ${N(K)} would still have come within ${f1(Math.max(0, bestGhost))} m of her. The gap closed because of ${her(K)} course, not a change of hers. Appeal dismissed.` };
+    const ts = best.tCh + react(K), lead = `${N(R)} changed course ${deg(best.turn)} from ${fmt(best.tCh)}, when the boats were ${f1(best.gap)} m apart. Holding her course she'd have passed ${f1(best.gm.min)} m clear.`;
+    if (ts >= tc - 0.1) return { won: true, t: best.tCh, overlay: { kind: 'ghost', id: R, t: best.t },
+      text: `Appeal: ${lead} ${N(K)} had ${f1(tc - best.tCh)} s before the boats met, less than the ${f1(react(K))} s the jury allows to react. The jury reopens its decision.` };
+    let rt = roomTest(src, K, R, best.tCh, ts, tc + 2, false);
+    if (rt.clear < ROOM + 0.3) return { won: true, t: ts, overlay: { kind: 'path', id: K, path: rt.path, t: ts },
+      text: `Appeal: ${lead} Allowing ${f1(react(K))} s to react, ${her(K)} best response (${tw(stAt(fr, idxAt(fr, ts), K), rt.off)}${rt.slow ? ', slowing' : ''}) passes only ${f1(Math.max(0, rt.clear))} m off. ${N(R)} didn't give room to keep clear. The jury reopens its decision.` };
+    return { won: false, t: ts, overlay: { kind: 'path', id: K, path: rt.path, t: ts },
+      text: `Appeal: ${lead} But ${N(K)} had ${f1(tc - best.tCh)} s before the boats met. Allowing ${f1(react(K))} s to react, ${tw(stAt(fr, idxAt(fr, ts), K), rt.off)}${rt.slow ? ' and slowing' : ''} would have kept ${she(K) === 'you' ? 'you' : 'her'} ${f1(rt.clear)} m clear. That was room to keep clear. Appeal dismissed.` };
+  }
   function decide(fault, rule, text, exon) {
+    if (opt.course && fault != null && fault === K && ['10', '11', '12'].includes(rule)) {
+      appealUsed = true;
+      const ca = courseAppeal();
+      F(ca.t, ca.text, { key: 'appeal', overlay: ca.overlay });
+      if (ca.won) {
+        const tx = `${N(R)} broke rule 16.1: ${she(R)} changed course without giving ${N(K)} room to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`;
+        F(tc, tx, { key: 'decision' });
+        return done(R, '16.1', tx, { exon: [K], result: 'foul', title: TITLES['16.1'], appeal: true });
+      }
+    }
     if (opt.compelled && fault != null) {
       appealUsed = true;
       const c = compelledBy(fault, fault === a ? b : a);

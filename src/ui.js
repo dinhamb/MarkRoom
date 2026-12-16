@@ -604,6 +604,16 @@ function debrief(r) {
   return { rows, tips: tips.slice(0, 3) };
 }
 // ---------- results ----------
+// Once you've finished, run the rest of the race at once so pending hearings don't keep you waiting.
+function skipToEnd() {
+  const r = race; if (!r || r.over || !r.boats[0].finished) return;
+  r.timeScale = settings.speed; let n = 0;
+  while (!r.over && n++ < 30000) S.step(r, 0.1);
+  evIdx = r.events.length;
+  const mine = r.incidents.filter(x => x.status === 'hail' && x.verdict && [x.fault, x.other, x.protestor].includes(0)).length;
+  toast(`<b>Race complete</b>${mine ? `${mine} hearing${mine > 1 ? 's' : ''} involving you decided. Open the protest room to see ${mine > 1 ? 'them' : 'it'}.` : 'All boats are in.'}`, '', 5000);
+  showResults();
+}
 function showResults() {
   resultsShown = true; const r = race, me = r.boats[0];
   const sc = S.scores(r), order = r.over || r.boats.every(b => b.finished) ? sc.map(q => q.b) : S.standings(r);
@@ -621,6 +631,8 @@ function showResults() {
   $('resTable').innerHTML = rows + (hs.length ? `<tr><td colspan="3" style="padding-top:14px"><b>Hearings</b></td></tr>` + hs.map(x => `<tr><td colspan="3" class="note" style="color:#d3e0ea">${x.verdict ? esc(x.verdict.text) : esc(`${r.boats[x.protestor].name} v ${r.boats[x.protestor === x.fault ? x.other : (x.fault != null ? x.fault : x.other)].name}: waiting for both boats to finish.`)}</td></tr>`).join('') : '');
   const pl = place(r, me), mine = r.incidents.filter(x => x.fault === 0 && x.kind !== 'protest').length, vs = r.incidents.filter(x => x.other === 0 && x.fault != null).length;
   $('resTitle').textContent = r.over ? 'Results' : 'Results (boats still racing)';
+  const pend = r.incidents.filter(x => x.status === 'hail' && !x.verdict).length, sk = $('bSkip');
+  sk.hidden = r.over || !me.finished || !!r.drill; sk.textContent = pend ? `Finish the race now and hear ${pend} protest${pend > 1 ? 's' : ''}` : 'Finish the race now';
   $('resSum').textContent = (me.flagPen ? `${me.flagPen}: in the start triangle under the ${me.flagPen === 'UFD' ? 'U' : 'black'} flag.` : me.dsq ? (me.dsqReason ? `Disqualified after a hearing (${me.dsqReason}).` : 'Disqualified: you finished with a penalty owed.') : `You finished ${pl} of ${r.boats.length}.`) + ` ${mine} foul${mine === 1 ? '' : 's'} by you, ${vs} against you. Replay any incident in the protest room.`;
   const db = r.over || me.finished ? (r.debrief = r.debrief || debrief(r)) : null;
   $('debrief').innerHTML = db ? `<h3>Debrief</h3>${db.tips.length ? `<div class="tips">${db.tips.map(t => `<p>• ${esc(t)}</p>`).join('')}</div>` : '<div class="tips"><p>Clean race. Nothing obvious to work on.</p></div>'}${db.rows.map(([a, b]) => `<p><b>${esc(a)}.</b> ${esc(b)}</p>`).join('')}` : '';
@@ -650,8 +662,9 @@ function selectInc(i) {
     rp.t = Math.max(race.frames[0].t, inc.t - 6); rp.playing = true;
     const el = document.querySelector(`.pc[data-i="${i}"]`); if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     const hidden = inc.status === 'hail' && !inc.verdict && !race.over;
-    $('pexp').innerHTML = `<span class="rn">${esc(hidden ? '?' : inc.rule)}</span><b>${esc(hidden ? 'Protest pending' : inc.title)}</b> · ${fmt(inc.t)}<div style="margin-top:4px">${esc(hidden ? 'The jury hears this after both boats finish.' : inc.text)}</div><div class="how">${esc(inc.how)}. ${esc(statusText(inc))}</div>${inc.ctx ? `<div class="how">${esc(inc.ctx)}</div>` : ''}<div class="hbtns">${hearBtn(inc, hidden)}<button class="pbtn" id="bAppeal">Appeal to Claude</button></div>`;
+    $('pexp').innerHTML = `<span class="rn">${esc(hidden ? '?' : inc.rule)}</span><b>${esc(hidden ? 'Protest pending' : inc.title)}</b> · ${fmt(inc.t)}<div style="margin-top:4px">${esc(hidden ? 'The jury hears this after both boats finish.' : inc.text)}${hidden && race.boats[0].finished ? ' <button class="pbtn" id="bSkipP">Finish the race now</button>' : ''}</div><div class="how">${esc(inc.how)}. ${esc(statusText(inc))}</div>${inc.ctx ? `<div class="how">${esc(inc.ctx)}</div>` : ''}<div class="hbtns">${hearBtn(inc, hidden)}<button class="pbtn" id="bAppeal">Appeal to Claude</button></div>`;
     $('bAppeal').addEventListener('click', () => appeal(inc));
+    const sp = $('bSkipP'); if (sp) sp.addEventListener('click', () => { const k = rp.sel; skipToEnd(); openProtest(rp.from); selectInc(k); });
     const hb = $('bHear'); if (hb) hb.addEventListener('click', () => startHearing(inc));
   } else $('pexp').innerHTML = '<div class="empty">Scrub the timeline to replay the race.</div>';
   $('bPplay').textContent = rp.playing ? '❚❚' : '▶';
@@ -691,6 +704,7 @@ function showFinding() {
   on('bHdis', () => { hr.disp = true; showFinding(); });
   on('bApObs', () => appeal2(hr, { obstacles: true }));
   on('bApCom', () => appeal2(hr, { compelled: true }));
+  on('bApCrs', () => appeal2(hr, { course: true }));
   const tt = hr.disp && f.dispute && f.dispute.t != null ? f.dispute.t : f.t;
   const f0 = race.frames[0].t; rp.t = Math.max(f0, tt - 2.5); rp.stopAt = tt + 0.25; rp.playing = true; $('bPplay').textContent = '❚❚';
 }
@@ -704,6 +718,7 @@ function appealBtns(hr) {
   for (let i = frameIndex(race, t0 - 4); i < fr.length && fr[i].t <= t0; i++) for (let id = 1; id < race.boats.length; id++)
     if (!h.ids.includes(id) && Math.hypot(fr[i].b[id][0] - fr[i].b[me][0], fr[i].b[id][1] - fr[i].b[me][1]) < 10) near.push(id);
   if (near.length) out += '<button class="hbtn dis" id="bApCom">Appeal: I was keeping clear of another boat</button>';
+  if (['10', '11', '12'].includes(v.rule)) out += '<button class="hbtn dis" id="bApCrs">Appeal: she changed course, I had no time to keep clear</button>';
   return out;
 }
 function appeal2(hr, args) {
@@ -849,6 +864,7 @@ act('bResume', () => pause(false));
 act('bZin', () => cam.zm = S.clamp(cam.zm * 1.35, 0.3, 3.5));
 act('bZout', () => cam.zm = S.clamp(cam.zm / 1.35, 0.3, 3.5));
 act('bStart', startRace);
+act('bSkip', skipToEnd);
 act('bRestart', () => { track('race_restart'); startRace(); }); act('bAgain', () => { track('race_restart'); startRace(); });
 act('bMenu1', toMenu); act('bMenu2', toMenu); act('bDrills', showDrills); act('bDback', () => { $('drills').hidden = true; toMenu(); });
 act('bHelp', () => { $('help').hidden = false; }); act('bHelp2', () => { $('help').hidden = false; });
