@@ -1,9 +1,9 @@
 const HOST='markroom.com.au', ORIGIN='https://'+HOST, DAY=86400000;
 const pages=['/','/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/'];
-const basic=['home_view','game_open','race_restart','protest_lodged','hearing_start','hearing_complete','protest_export'];
+const basic=['home_view','game_open','outback_start','race_restart','protest_lodged','hearing_start','hearing_complete','protest_export'];
 const raceFields=['course','difficulty','fleet','rules'];
-const fields=Object.fromEntries([...basic.map(e=>[e,[]]),['guide_view',['page']],['play_click',['page']],['race_start',raceFields],['race_complete',[...raceFields,'duration','outcome']],['drill_start',['drill']],['drill_complete',['drill','duration','outcome']],['game_error',['outcome']]]);
-const enums={course:['WL','gate','offset','offsetgate','triangle'],difficulty:['easy','normal','hard','pro'],rules:['protest','umpire'],drill:['portlay','barge','inside','leebow','shore','luff'],page:pages};
+const fields=Object.fromEntries([...basic.map(e=>[e,[]]),['guide_view',['page']],['play_click',['page']],['outback_open',['source']],['outback_finish',['outcome']],['race_start',raceFields],['race_complete',[...raceFields,'duration','outcome']],['drill_start',['drill']],['drill_complete',['drill','duration','outcome']],['game_error',['outcome']]]);
+const enums={course:['WL','gate','offset','offsetgate','triangle'],difficulty:['easy','normal','hard','pro'],rules:['protest','umpire'],drill:['portlay','barge','inside','leebow','shore','luff'],page:pages,source:['markroom','direct_unknown','google','bing','duckduckgo','reddit','facebook','instagram','youtube','external_other']};
 export function validate(p){
  if(!p||typeof p!=='object'||Array.isArray(p)||!Object.hasOwn(fields,p.event)||typeof p.consent!=='boolean')return false;
  const required=['event','consent',...fields[p.event]];
@@ -12,7 +12,7 @@ export function validate(p){
  if(p.event==='guide_view'&&p.page==='/')return false;
  if('fleet'in p&&(!Number.isInteger(p.fleet)||p.fleet<2||p.fleet>20))return false;
  if('duration'in p&&(!Number.isInteger(p.duration)||p.duration<0||p.duration>86400))return false;
- if('outcome'in p&&!({race_complete:['finished','disqualified'],drill_complete:['passed','failed'],game_error:['runtime','promise']}[p.event]||[]).includes(p.outcome))return false;
+ if('outcome'in p&&!({race_complete:['finished','disqualified'],drill_complete:['passed','failed'],game_error:['runtime','promise'],outback_finish:['won','lost']}[p.event]||[]).includes(p.outcome))return false;
  return true;
 }
 export function policy(req,env){
@@ -33,7 +33,16 @@ async function ingest(req,env){
  if(mode!=='default'&&!p.consent)return empty(204);
  if(!env.ANALYTICS_DB)return empty(503);
  const day=new Date().toISOString().slice(0,10);
- try{await env.ANALYTICS_DB.prepare('INSERT INTO daily_statistics(day,event,page,course,difficulty,fleet,rules,drill,outcome,n,duration_total) VALUES(?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(day,event,page,course,difficulty,fleet,rules,drill,outcome) DO UPDATE SET n=n+1,duration_total=duration_total+excluded.duration_total').bind(day,p.event,p.page??'',p.course??'',p.difficulty??'',p.fleet??0,p.rules??'',p.drill??'',p.outcome??'',p.duration??0).run();return empty(204)}catch{return empty(503)}
+ try{
+  const summary=env.ANALYTICS_DB.prepare('INSERT INTO daily_statistics(day,event,page,course,difficulty,fleet,rules,drill,outcome,n,duration_total) VALUES(?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(day,event,page,course,difficulty,fleet,rules,drill,outcome) DO UPDATE SET n=n+1,duration_total=duration_total+excluded.duration_total').bind(day,p.event,p.page??'',p.course??'',p.difficulty??'',p.fleet??0,p.rules??'',p.drill??'',p.outcome??'',p.duration??0);
+  if(p.event==='outback_open'){
+   // Atomic daily page-open and broad referrer-source totals. No raw hostname,
+   // referer URL, player name or browser/session identifier is persisted.
+   const source=env.ANALYTICS_DB.prepare("INSERT INTO daily_referrers(day,game,source,n) VALUES(?,'outback-enquiries',?,1) ON CONFLICT(day,game,source) DO UPDATE SET n=n+1").bind(day,p.source);
+   await env.ANALYTICS_DB.batch([summary,source]);
+  }else await summary.run();
+  return empty(204);
+ }catch{return empty(503)}
 }
 export async function analyticsRoute(req,env){
  const u=new URL(req.url),path=u.pathname;
@@ -43,4 +52,4 @@ export async function analyticsRoute(req,env){
  if(path==='/api/analytics-policy')return req.method==='GET'?response(JSON.stringify({mode:policy(req,env)}),200,{'content-type':'application/json'}):empty(405);
  return ingest(req,env);
 }
-export async function prune(env){if(env.ANALYTICS_DB){await env.ANALYTICS_DB.prepare('DELETE FROM events WHERE ts<?').bind(Date.now()-180*DAY).run();await env.ANALYTICS_DB.prepare('DELETE FROM daily_statistics WHERE day<?').bind(new Date(Date.now()-180*DAY).toISOString().slice(0,10)).run();}}
+export async function prune(env){if(env.ANALYTICS_DB){await env.ANALYTICS_DB.prepare('DELETE FROM events WHERE ts<?').bind(Date.now()-180*DAY).run();await env.ANALYTICS_DB.prepare('DELETE FROM daily_statistics WHERE day<?').bind(new Date(Date.now()-180*DAY).toISOString().slice(0,10)).run();await env.ANALYTICS_DB.prepare('DELETE FROM daily_referrers WHERE day<?').bind(new Date(Date.now()-180*DAY).toISOString().slice(0,10)).run();}}
