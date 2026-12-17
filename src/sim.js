@@ -1297,20 +1297,28 @@ function avoid(race, b, hD) {
       if (say && predictMin(b, b.h, b.v, o, 5, 0.25) < 1.2) { ai.lastHail = t; race.events.push({ t, kind: 'bhail', ids: [b.id, o.id], text: say }); }
     }
   }
+  // Rule 16.1: if I'm about to change course, I must not turn into boats I currently hold right of way over.
+  // A tack or gybe is different: once through the wind I'm the one keeping clear (rules 13, 15), so every nearby
+  // boat needs full clearance, not just room. Before the start, with boats milling about, leave a bigger margin.
   let h = hD;
   const c = race.course, mk = [...c.marks, c.pin, c.cb].filter(m => hyp(m, b) < 16);
-  // Rule 16.1: if I'm about to change course, I must not turn into boats I currently hold right of way over.
-  const giveRoom = Math.abs(norm(hD - b.h)) > 10 ? kcOf.concat(rowOf.filter(o => !(o.pen && !o.isPlayer))) : kcOf;
-  if (giveRoom.length || mk.length) {
+  // (Not at a mark, where rules 18 and 31 shape the tacks and rounding wins over margin.)
+  const pre = t < 0, across = !mk.length && !b.tacking && Math.abs(norm(hD - b.h)) > 30 && Math.sign(norm(hD - W)) !== Math.sign(b.twa);
+  const giveRoom = across || Math.abs(norm(hD - b.h)) > 10 ? kcOf.concat(rowOf.filter(o => !(o.pen && !o.isPlayer))) : kcOf;
+  const need = ai.clr + (pre && !mk.length ? 0.6 : 0) + (across ? 0.4 : 0), hz = pre ? 5 : 4;
+  // A bot doing her turns can't keep clear of anyone: she broke rule 22, but rule 14 says avoid her if you can.
+  const penB = rowOf.filter(o => o.pen && !o.isPlayer && hyp(o, b) < 15);
+  if (giveRoom.length || mk.length || penB.length) {
     const ev = (off) => {
       const hh = hD + off, tw = norm(hh - W);
       if (b.tacking && Math.sign(tw) !== Math.sign(b.twa) && Math.abs(tw) < 60) return { h: hh, ok: false, score: -1e9, cost: 1e9 }; // committed: don't swing back through the wind
       let vc = b.v * 0.65 + polar(tw) * b.speedF * 0.35; if (Math.abs(tw) < 30) vc = b.v * 0.45;
       let min = 1e9;
+      const flips = Math.sign(tw) !== Math.sign(b.twa);
       for (const o of giveRoom) {
-        let m = predictMin(b, hh, vc, o, 4, 0.25);
+        let m = predictMin(b, hh, vc, o, hz, 0.25);
         if (ai.heard && ai.heard.from === o.id && t < ai.heard.until) m -= 0.6 * ai.clr;
-        if (!kcOf.includes(o)) m = m * ai.clr / 0.5;        // right-of-way boat turning: room is enough, no cushion
+        if (!kcOf.includes(o) && !flips) m = m * need / 0.5;   // right-of-way boat turning: room is enough, no cushion
         if (m < min) min = m;
       }
       let mm = 1e9; const dd = dirv(hh), cc = currentAt(race, t, b.x, b.y);   // marks don't drift; she does
@@ -1319,8 +1327,9 @@ function avoid(race, b, hD) {
         const x = b.x + (dd.x * vc + cc.x) * s2, y = b.y + (dd.y * vc + cc.y) * s2, cp = capsule(x, y, hh), g = pointSeg(m.x, m.y, cp[0], cp[1], cp[2], cp[3]).d - R - m.r; if (g < mm) mm = g;
       }
       const mc = 0.75;
-      const ok = min >= ai.clr && mm >= mc;
-      return { h: hh, ok, score: Math.min(min / ai.clr, mm / mc), cost: Math.abs(off) + (Math.abs(tw) < 28 ? 12 : 0) };
+      let mp = 1e9; for (const o of penB) mp = Math.min(mp, predictMin(b, hh, vc, o, 3, 0.25));
+      const ok = min >= need && mm >= mc && mp >= 0.6;
+      return { h: hh, ok, score: Math.min(min / need, mm / mc), cost: Math.abs(off) + (Math.abs(tw) < 28 ? 12 : 0) };   // a boat doing turns never outranks a mark or a right-of-way boat
     };
     const e0 = ev(0);
     if (!e0.ok) {
@@ -1349,7 +1358,7 @@ function aiUpdate(race, b, dt) {
   if (b.finished) { if (!b.isPlayer) { b.ctl.mode = 'hdg'; b.ctl.hdg = W + 95; b.ctl.man = null; } return; }
   if (b.penalties.length && !b.pen) {
     const waited = t - b.penSince, rad = b.leg === 3 ? (b.y > -25 || waited > 8 ? 0 : 4) : waited > 15 ? 6 : (ai.pro ? 8 : 12); // short last beat: don't run out of race
-    const near = race.boats.some(o => o !== b && !o.finished && hyp(o, b) < rad);
+    const near = race.boats.some(o => o !== b && !o.finished && (hyp(o, b) < rad || (waited < 20 && rad > 0 && predictMin(b, b.h, Math.min(b.v, 1), o, 6, 0.5) < rad * 0.6)));
     const c = race.course, nearMark = [...c.marks, c.pin, c.cb].some(m => hyp(m, b) < 9);
     if (!near && (!nearMark || (legOf(race, b) && legOf(race, b).finish && b.y > -12))) startPenalty(race, b);
   }
@@ -1366,8 +1375,8 @@ function aiUpdate(race, b, dt) {
     else if (nb && nd < 12) { const rel = norm(bearing(nb.x - b.x, nb.y - b.y) - W); side = rel > 0 ? -1 : 1; }
     ai.unstickUntil = t + 3.5; ai.unstickH = W + side * 105; ai.slowSince = t + 3.5;
   }
-  if (t < (ai.unstickUntil || -1e9)) { b.ctl.mode = 'hdg'; b.ctl.hdg = ai.unstickH; b.ctl.man = null; return; }
-  if (t - (ai.forceTack || -1e9) < 2.5) { b.ctl.mode = 'hdg'; b.ctl.hdg = b.W + (ai.side || 1) * CH; b.ctl.man = null; return; }
+  if (t < (ai.unstickUntil || -1e9)) { b.ctl.mode = 'hdg'; b.ctl.hdg = avoid(race, b, ai.unstickH); b.ctl.man = null; return; }
+  if (t - (ai.forceTack || -1e9) < 2.5) { b.ctl.mode = 'hdg'; b.ctl.hdg = avoid(race, b, b.W + (ai.side || 1) * CH); b.ctl.man = null; return; }
   if (ai.hold) { b.ctl.mode = 'hdg'; b.ctl.hdg = avoid(race, b, b.W + (Math.sign(b.twa) || 1) * CH); b.ctl.man = null; return; }   // drills: sail on, but keep the rules
   if (r20Need(race, b)) {
     const newH = b.W - Math.sign(b.twa) * CH, blk = r20Blocker(race, b);
