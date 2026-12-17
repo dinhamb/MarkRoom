@@ -5,7 +5,7 @@ let mode='off', ready=false, opened=false, preference=null, storageOK=true;
 const permitted=()=>location.hostname==='markroom.com.au' && navigator.globalPrivacyControl!==true && navigator.doNotTrack!=='1';
 try { preference=localStorage.getItem(key); const old=JSON.parse(localStorage.getItem(legacy)||'null'); if(preference===null&&old?.consent===false){preference='off';localStorage.setItem(key,'off');} localStorage.removeItem(legacy);sessionStorage.removeItem(sid); } catch {storageOK=false;}
 const enabled=()=>permitted()&&storageOK&&ready&&mode!=='off'&&preference!=='off'&&(mode==='default'||preference==='on');
-const pages=new Set(['/', '/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/']);
+const pages=new Set(['/', '/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/','/boxing-day/']);
 // Deliberately reduce the browser referrer to an enumerated source category.
 // Never transmit the original hostname, referring page or query string.
 function outbackSource(){

@@ -1,9 +1,9 @@
 const HOST='markroom.com.au', ORIGIN='https://'+HOST, DAY=86400000;
-const pages=['/','/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/'];
+const pages=['/','/drills/','/drills/mark-room/','/drills/race-starts/','/drills/windward-mark/','/drills/port-starboard/','/drills/room-to-tack/','/drills/windward-leeward/','/racing-rules/','/sailing-tactics/','/protest-room/','/coaches/','/boxing-day/'];
 const basic=['home_view','game_open','outback_start','race_restart','protest_lodged','hearing_start','hearing_complete','protest_export'];
 const raceFields=['course','difficulty','fleet','rules'];
 const fields=Object.fromEntries([...basic.map(e=>[e,[]]),['guide_view',['page']],['play_click',['page']],['outback_open',['source']],['outback_finish',['outcome']],['race_start',raceFields],['race_complete',[...raceFields,'duration','outcome']],['drill_start',['drill']],['drill_complete',['drill','duration','outcome']],['game_error',['outcome']]]);
-const enums={course:['WL','gate','offset','offsetgate','triangle'],difficulty:['easy','normal','hard','pro'],rules:['protest','umpire'],drill:['portlay','barge','inside','leebow','shore','luff'],page:pages,source:['markroom','direct_unknown','google','bing','duckduckgo','reddit','facebook','instagram','youtube','external_other']};
+const enums={course:['WL','gate','offset','offsetgate','triangle','harbour'],difficulty:['easy','normal','hard','pro'],rules:['protest','umpire'],drill:['portlay','barge','inside','leebow','shore','luff'],page:pages,source:['markroom','direct_unknown','google','bing','duckduckgo','reddit','facebook','instagram','youtube','external_other']};
 export function validate(p){
  if(!p||typeof p!=='object'||Array.isArray(p)||!Object.hasOwn(fields,p.event)||typeof p.consent!=='boolean')return false;
  const required=['event','consent',...fields[p.event]];
