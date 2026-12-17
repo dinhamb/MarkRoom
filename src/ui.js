@@ -864,9 +864,19 @@ function seriesPanel(r) {
     `<p class="sum">${done === 3 ? `You finished the series <b>${ord(me + 1)}</b> of ${rows.length}.` : `You're ${ord(me + 1)} overall.`}</p>` +
     `<table class="sertab"><tr><td></td><td></td>${STAGES.map((_, i) => `<td class="mono">S${i + 1}</td>`).join('')}<td class="mono"><b>Total</b></td></tr>` +
     show.map(x => { const i = rows.indexOf(x); return `<tr class="${x.n === 'You' ? 'me' : ''}"><td class="n">${i + 1}</td><td>${esc(x.n)}</td>${x.p.map(v => `<td class="mono">${v == null ? '–' : v}</td>`).join('')}<td class="mono"><b>${x.tot}</b></td></tr>`; }).join('') + '</table>' +
-    (next ? `<button class="btn pri" id="bNextStage">Next: stage ${EVENTS[next].stage}, ${esc(EVENTS[next].name.toLowerCase())}</button>` : `<button class="btn" id="bNewSeries">Start a new series</button>`);
+    (next ? `<button class="btn pri" id="bNextStage">Next: stage ${EVENTS[next].stage}, ${esc(EVENTS[next].name.toLowerCase())}</button>` : `<button class="btn" id="bNewSeries">Start a new series</button>`) +
+    `<button class="btn" id="bShareSeries">Share your result</button>`;
   const nb = $('bNextStage'); if (nb) nb.onclick = () => startEvent(next);
   const ns = $('bNewSeries'); if (ns) ns.onclick = () => { store.set('bluewater', { v: 1, stages: [] }); startEvent('harbour'); };
+  const sh = $('bShareSeries'); if (sh) sh.onclick = () => shareSeries(done === 3 ? `I finished ${ord(me + 1)} of ${rows.length} in the Boxing Day Bluewater Special on MarkRoom. Three stages: harbour start, down the coast, river finish.`
+    : `I'm ${ord(me + 1)} of ${rows.length} after ${done} of 3 stages of the Boxing Day Bluewater Special on MarkRoom.`);
+}
+// Share with the phone's share sheet where there is one, otherwise copy to the clipboard. Nothing is sent to us.
+function shareSeries(text) {
+  const url = 'https://markroom.com.au/boxing-day/';
+  if (navigator.share) { navigator.share({ title: 'Boxing Day Bluewater Special', text, url }).catch(() => { }); return; }
+  const all = `${text} ${url}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(all) : Promise.reject()).then(() => toast('<b>Copied</b>Paste it wherever you like.', '', 3000), () => toast(`<b>Share this</b>${esc(all)}`, '', 8000));
 }
 // The menu card shows where you are in the series.
 function seriesCard() {
