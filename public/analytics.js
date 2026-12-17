@@ -27,7 +27,7 @@ function outbackSource(){
  }catch{return 'direct_unknown'}
 }
 function track(event,details={}) {try{if(!enabled())return false;const {attempt,...rest}=details;const body=JSON.stringify({event,...rest,consent:preference==='on'});fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}).catch(()=>{});return true;}catch{return false;}}
-function open(){if(opened||!enabled())return;const p=location.pathname;if(p==='/play/')opened=track('game_open');else if(p==='/games/outback-enquiries/')opened=track('outback_open',{source:outbackSource()});else if(p==='/')opened=track('home_view');else if(pages.has(p))opened=track('guide_view',{page:p});}
+function open(){if(opened||!enabled())return;const p=location.pathname;if(p==='/play/')opened=track('game_open',{source:outbackSource()});else if(p==='/games/outback-enquiries/')opened=track('outback_open',{source:outbackSource()});else if(p==='/')opened=track('home_view',{source:outbackSource()});else if(pages.has(p))opened=track('guide_view',{page:p});}
 function sync(){document.querySelectorAll('[data-analytics-consent]').forEach(el=>{el.checked=enabled();el.disabled=!ready||!permitted()||!storageOK||mode==='off';});document.querySelectorAll('[data-analytics-status]').forEach(el=>{el.textContent=!ready?'Checking settings…':enabled()?'Statistics on — switch off at any time.':'Statistics off.';});}
 function choose(on){preference=on?'on':'off';try{localStorage.setItem(key,preference);}catch{storageOK=false;}sync();open();}
 document.addEventListener('change',e=>{if(e.target.matches('[data-analytics-consent]'))choose(e.target.checked);});
