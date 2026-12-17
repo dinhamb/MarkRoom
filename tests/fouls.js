@@ -1,6 +1,6 @@
 const S=require('../src/sim.js'), diff=process.argv[2]||'hard', N=+process.argv[3]||16;
 const by={}, ph={}; let tot=0;
-for(let seed=1;seed<=N;seed++){
+for(let seed=+(process.argv[4]||1);seed<=N+(+(process.argv[4]||1))-1;seed++){
   const r=S.createRace({seed:300+seed,bots:7,difficulty:diff}); const p=r.boats[0]; p.x=-400;p.y=-400;p.finished=true;
   while(!r.over) S.step(r,1/30);
   for(const i of r.incidents){ tot++; by[i.rule+(i.kind==='avoid'?'a':'')]=(by[i.rule+(i.kind==='avoid'?'a':'')]||0)+1;

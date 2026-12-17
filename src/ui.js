@@ -358,6 +358,7 @@ function updateHud() {
   else if (owed && !me.finished) { const p = me.penalties[0]; pb.hidden = false; pb.textContent = `You owe a ${p.turns === 2 ? 'two-turns' : 'one-turn'} penalty (rule ${p.rule}). Get clear, then tap PENALTY, or tack and gybe yourself, turning the same way.`; }
   else if (me.pen) { const q = me.pen; pb.hidden = false; pb.textContent = `Penalty: tacks ${q.tacks}/${q.turns}, gybes ${q.gybes}/${q.turns}${q.auto ? '' : ' (steering by hand — keep turning the same way)'}. Keep clear of others (rule 22).`; }
   else pb.hidden = true;
+  document.body.classList.toggle('pen', !pb.hidden);
   $('bTack').textContent = Math.abs(me.twa) < 90 ? 'TACK' : 'GYBE';
 }
 // ---------- contextual buttons ----------
@@ -411,7 +412,8 @@ function drawBubbles(st) {
 }
 function toast(html, cls, ms) {
   const el = document.createElement('div'); el.className = 'toast ' + (cls || ''); el.innerHTML = html;
-  const box = $('toasts'); box.prepend(el); while (box.children.length > 3) box.lastChild.remove();
+  el.addEventListener('click', () => el.remove());
+  const box = $('toasts'); box.prepend(el); while (box.children.length > 2) box.lastChild.remove();
   setTimeout(() => el.remove(), ms || 3500);
 }
 function handleEvents() {
@@ -800,9 +802,13 @@ function startRace() {
   ['menu', 'help', 'pauseMenu', 'results'].forEach(id => $(id).hidden = true); $('protest').hidden = true; $('toasts').innerHTML = '';
   setRaceUi(true);
   const me = race.boats[0]; cam.x = me.x; cam.y = me.y + 8;
-  toast('<b>One minute to the start</b>Hold ◀ ▶ to steer. Be just behind the line, at speed, when the clock hits 0:00.', '', 6000);
-  setTimeout(() => { if (race && race.cond) toast(`<b>Today: ${esc(race.course.shapeName)}</b>${esc(race.cond.tip)} ${esc(race.cond.ctip)}${race.course.shore ? ` Shore on the ${race.course.shore.side < 0 ? 'left' : 'right'}: if a boat to windward stops you tacking away from it, hail "Room to tack!" (rule 20).` : ''}`, '', 12000); }, 6200);
-  setTimeout(() => { if (race && race.t < -20) toast(`<b>${race.flag === 'black' ? 'Black flag' : race.flag + ' flag'} is up</b>${esc(S.FLAG_TXT[race.flag])}`, race.flag === 'P' ? '' : 'bad', 8000); }, 1800);
+  // One briefing instead of three: what's different about today. The full text stays in the pause menu.
+  const firstRace = !store.get('raced', false); store.set('raced', true);
+  const first = x => (x || '').split(/(?<=\.)\s/)[0], clause = x => (x || '').split(/ \(|, |\. /)[0].replace(/\.$/, '') + '.';
+  const brief = [firstRace ? 'Hold ◀ ▶ to steer. Be just behind the line, at speed, at 0:00.' : '', race.cond ? first(race.cond.tip) : '', race.cond ? clause(race.cond.ctip) : '',
+    race.flag !== 'P' ? first(S.FLAG_TXT[race.flag].replace(/^[A-Za-z]+ flag: /, '')).replace(/^./, c => c.toUpperCase()) : '',
+    race.course.shore ? `Shore on the ${race.course.shore.side < 0 ? 'left' : 'right'} (rule 20).` : ''].filter(Boolean).join(' ');
+  toast(`<b>${esc(race.course.shapeName)}${race.flag !== 'P' ? ` · ${race.flag === 'black' ? 'black' : race.flag} flag` : ''}</b>${esc(brief)}`, race.flag === 'P' ? '' : 'bad', firstRace ? 12000 : 8000);
   $('condTxt').textContent = race.cond ? `${race.course.shapeName}. ${race.cond.tip} ${race.cond.ctip}` : '';
   horn(); lastCount = 60;
 }
