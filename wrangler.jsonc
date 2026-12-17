@@ -18,6 +18,8 @@
   // Branch builds run `npx wrangler preview`, which needs this block (even empty).
   // Previews don't inherit production vars or secrets; the worker needs none there.
   "d1_databases": [{"binding":"ANALYTICS_DB","database_name":"markroom-analytics","database_id":"7c236719-5365-446b-89a9-3bec66d605ca","migrations_dir":"migrations"}],
+  // Owner-approved AU-only aggregate statistics; canonical host and privacy signals still gate collection.
+  "vars": {"ANALYTICS_DEFAULT_COUNTRIES":"AU"},
   "triggers": {"crons":["17 3 * * *"]},
   "previews": {}
 }
