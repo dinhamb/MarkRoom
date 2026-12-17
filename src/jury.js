@@ -137,7 +137,11 @@ function rounding(src, id, t0, t1) {
   const sg = m.sense < 0 ? -1 : 1, tw = -turn * sg;                  // positive = turning the mark's way
   return { m, rd, turn: tw, port: tw > 8, ok: tw > 8 && rd <= 1.5 * L + 0.8 };
 }
-function nearestMark(src, x, y) { const ms = src.course.marks || [src.course.W, src.course.L].filter(Boolean); return ms.reduce((m, q) => hyp({ x, y }, q) < hyp({ x, y }, m) ? q : m); }
+function nearestMark(src, x, y) {
+  const ms = src.course.marks || [src.course.W, src.course.L].filter(Boolean);
+  if (!ms.length) return { id: 'none', name: 'no mark', x: 1e6, y: 1e6, r: 0, sense: 1 };   // a course that's one beat to a finish line
+  return ms.reduce((m, q) => hyp({ x, y }, q) < hyp({ x, y }, m) ? q : m);
+}
 
 // Mark-room between two boats at time tc: who is entitled (rule 18.2), from the engine's snapshot if we have it,
 // otherwise worked out from the frames: when the first boat reached the zone, overlapped inside or clear ahead.

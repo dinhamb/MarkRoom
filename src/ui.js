@@ -144,10 +144,10 @@ function drawShore(st) {
   for (const sh of c.shores || []) {
     const p = sh.pts, poly = (off, far) => { ctx.beginPath(); p.forEach(([y, x], i) => { const [sx, sy] = w2s(x + sh.side * off, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
       for (let i = p.length - 1; i >= 0; i--) { const [sx, sy] = w2s(p[i][1] + sh.side * far, p[i][0]); ctx.lineTo(sx, sy); } ctx.closePath(); };
-    ctx.fillStyle = '#c99a62'; poly(0, 9); ctx.fill();          // sandstone
-    ctx.fillStyle = '#3f5a37'; poly(6, 2000); ctx.fill();       // bush
+    ctx.fillStyle = sh.bank ? '#7d7a5c' : '#c99a62'; poly(0, sh.bank ? 4 : 9); ctx.fill();          // mud bank or sandstone
+    ctx.fillStyle = sh.bank ? '#35502f' : '#3f5a37'; poly(sh.bank ? 3 : 6, 2000); ctx.fill();       // paddocks or bush
     ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); p.forEach(([y, x], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke();
-    for (let y = p[0][0] + 12; y < p[p.length - 1][0] - 6; y += 22) {      // spectator boats, nosed in under the cliffs
+    for (let y = p[0][0] + 12; sh.spectators && y < p[p.length - 1][0] - 6; y += 22) {      // spectator boats, nosed in under the cliffs
       const xs = S.shoreXAt(sh, y); if (xs == null) continue; const k = Math.sin(y * 12.9898) * 43758.5453, f = k - Math.floor(k);
       if (Math.abs(y - cam.y) > VH / cam.z) continue;
       const x = xs + sh.side * (11 + f * 6), yy = y + (f - 0.5) * 8, [sx, sy] = w2s(x, yy), z = cam.z;
@@ -155,7 +155,8 @@ function drawShore(st) {
       ctx.fillStyle = ['#f4f1ea', '#e8e3d8', '#d9e4ee'][Math.floor(f * 3)]; ctx.fillRect(-1.3 * z, -3 * z, 2.6 * z, 6 * z);
       ctx.fillStyle = 'rgba(30,40,50,.5)'; ctx.fillRect(-0.9 * z, -1 * z, 1.8 * z, 1.6 * z); ctx.restore();
     }
-    const mid = p[Math.floor(p.length / 2)], [lx, ly] = w2s(mid[1] + sh.side * 24, mid[0]); label('Cliffs · spectator fleet', lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10);
+    const lab = sh.spectators ? 'Cliffs · spectator fleet' : sh.bank ? 'Riverbank' : 'Coast';
+    for (let i = 1; i < p.length; i += 2) { const [lx, ly] = w2s((p[i][1] + p[i - 1][1]) / 2 + sh.side * 24, (p[i][0] + p[i - 1][0]) / 2); label(lab, lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10); }
   }
 }
 function drawCourse(st) {
@@ -666,6 +667,7 @@ function showResults() {
   $('resSum').textContent = (me.flagPen ? `${me.flagPen}: in the start triangle under the ${me.flagPen === 'UFD' ? 'U' : 'black'} flag.` : me.dsq ? (me.dsqReason ? `Disqualified after a hearing (${me.dsqReason}).` : 'Disqualified: you finished with a penalty owed.') : `You finished ${pl} of ${r.boats.length}.`) + ` ${mine} foul${mine === 1 ? '' : 's'} by you, ${vs} against you. Replay any incident in the protest room.`;
   const db = r.over || me.finished ? (r.debrief = r.debrief || debrief(r)) : null;
   $('debrief').innerHTML = db ? `<h3>Debrief</h3>${db.tips.length ? `<div class="tips">${db.tips.map(t => `<p>• ${esc(t)}</p>`).join('')}</div>` : '<div class="tips"><p>Clean race. Nothing obvious to work on.</p></div>'}${db.rows.map(([a, b]) => `<p><b>${esc(a)}.</b> ${esc(b)}</p>`).join('')}` : '';
+  seriesPanel(r);
   $('results').hidden = false;
 }
 
@@ -785,7 +787,7 @@ function drawHearing(st) {
     ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); line(cx - s.x * 12, cy - s.y * 12, cx + s.x * 12, cy + s.y * 12); ctx.setLineDash([]);
     const [sx, sy] = w2s(cx + s.x * 12, cy + s.y * 12); label('abeam ' + (b.isPlayer ? 'your' : b.name + "'s") + ' stern', sx, sy, '#1a1200', '#ffd23f', 10);
   } else if (ov.kind === 'zone') {
-    const inc = rp.hr.inc, c = race.course, m = c.marks.reduce((a, q) => Math.hypot(inc.x - q.x, inc.y - q.y) < Math.hypot(inc.x - a.x, inc.y - a.y) ? q : a), [sx, sy] = w2s(m.x, m.y);
+    const inc = rp.hr.inc, c = race.course; if (!c.marks.length) return; const m = c.marks.reduce((a, q) => Math.hypot(inc.x - q.x, inc.y - q.y) < Math.hypot(inc.x - a.x, inc.y - a.y) ? q : a), [sx, sy] = w2s(m.x, m.y);
     ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sx, sy, S.ZONE * cam.z, 0, 7); ctx.stroke();
     label('zone: 3 lengths', sx, sy - S.ZONE * cam.z - 10, '#1a1200', '#ffd23f', 10);
   }
@@ -822,10 +824,67 @@ function closeProtest() {
 // ---------- flow ----------
 function setRaceUi(on) { $('hud').hidden = !on; $('controls').hidden = !on; $('topbtns').hidden = !on; if (!on) $('penBanner').hidden = true; }
 // Special events: their own course and fleet, your other settings. 'Race again' keeps you in the event.
-const EVENTS = { harbour: { course: 'harbour', bots: 11, title: 'Boxing Day Bluewater Special · Harbour start',
-  brief: 'Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20). Round the Heads mark to port, then reach to the sea buoy.' } };
+const EVENTS = {
+  harbour: { course: 'harbour', bots: 11, stage: 1, name: 'The harbour start', title: 'Bluewater Special · Stage 1: the harbour start',
+    brief: 'Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20). Round the Heads mark to port, then reach to the sea buoy.' },
+  coast: { course: 'coast', bots: 11, stage: 2, name: 'Down the coast', title: 'Bluewater Special · Stage 2: down the coast',
+    brief: 'One long beat into the southerly. The current runs with you offshore; the breeze is better under the coast. Pick your side, and mind the headlands.' },
+  river: { course: 'river', bots: 11, stage: 3, name: 'The river finish', title: 'Bluewater Special · Stage 3: the river finish',
+    brief: 'Light, patchy air up a winding river to the finish line. Chase the puffs, keep out of the ebb mid-river, and watch the banks.' }
+};
+const STAGES = ['harbour', 'coast', 'river'];
 let currentEvent = null;
 function startEvent(id) { currentEvent = EVENTS[id] ? id : null; startRace(); }
+
+// The Bluewater Special series: three stages, low points (place = points; DNF, DSQ or OCS = fleet + 1).
+// Racing a stage again replaces that stage's score. Kept on this device only.
+function seriesGet() { const v = store.get('bluewater', null); return v && v.v === 1 && Array.isArray(v.stages) ? v : { v: 1, stages: [] }; }
+function seriesRecord(r) {
+  const ev = EVENTS[r.event]; if (!ev || r.seriesDone || !r.over) return; r.seriesDone = true;
+  const sr = seriesGet(), pts = {}; for (const q of S.scores(r)) pts[q.b.name] = q.pts;
+  sr.stages[ev.stage - 1] = { pts, fleet: r.boats.length };
+  store.set('bluewater', sr);
+}
+function seriesTable(sr) {
+  const names = new Set(); sr.stages.forEach(st => st && Object.keys(st.pts).forEach(n => names.add(n)));
+  const rows = [...names].map(n => { const p = STAGES.map((_, i) => sr.stages[i] ? (sr.stages[i].pts[n] != null ? sr.stages[i].pts[n] : sr.stages[i].fleet + 1) : null);
+    return { n, p, tot: p.reduce((a, x) => a + (x || 0), 0) }; });
+  rows.sort((a, b) => a.tot - b.tot || (a.p[2] || 99) - (b.p[2] || 99) || (a.p[1] || 99) - (b.p[1] || 99));   // ties: the later stage decides
+  return rows;
+}
+function seriesNext(sr) { const i = STAGES.findIndex((_, k) => !sr.stages[k]); return i < 0 ? null : STAGES[i]; }
+function seriesPanel(r) {
+  let el = $('series'); if (!el) { el = document.createElement('div'); el.id = 'series'; $('debrief').before(el); }
+  const ev = EVENTS[r.event]; if (!ev) { el.innerHTML = ''; return; }
+  if (!r.over) { el.innerHTML = `<h3>Bluewater Special</h3><p class="note">Your stage ${ev.stage} score goes into the series once every boat has finished.</p>`; return; }
+  seriesRecord(r);
+  const sr = seriesGet(), rows = seriesTable(sr), done = sr.stages.filter(Boolean).length, next = seriesNext(sr), me = rows.findIndex(x => x.n === 'You');
+  const show = rows.filter((x, i) => i < 5 || x.n === 'You');
+  el.innerHTML = `<h3>Bluewater Special: ${done === 3 ? 'series complete' : `after ${done} of 3 stages`}</h3>` +
+    `<p class="sum">${done === 3 ? `You finished the series <b>${ord(me + 1)}</b> of ${rows.length}.` : `You're ${ord(me + 1)} overall.`}</p>` +
+    `<table class="sertab"><tr><td></td><td></td>${STAGES.map((_, i) => `<td class="mono">S${i + 1}</td>`).join('')}<td class="mono"><b>Total</b></td></tr>` +
+    show.map(x => { const i = rows.indexOf(x); return `<tr class="${x.n === 'You' ? 'me' : ''}"><td class="n">${i + 1}</td><td>${esc(x.n)}</td>${x.p.map(v => `<td class="mono">${v == null ? '–' : v}</td>`).join('')}<td class="mono"><b>${x.tot}</b></td></tr>`; }).join('') + '</table>' +
+    (next ? `<button class="btn pri" id="bNextStage">Next: stage ${EVENTS[next].stage}, ${esc(EVENTS[next].name.toLowerCase())}</button>` : `<button class="btn" id="bNewSeries">Start a new series</button>`);
+  const nb = $('bNextStage'); if (nb) nb.onclick = () => startEvent(next);
+  const ns = $('bNewSeries'); if (ns) ns.onclick = () => { store.set('bluewater', { v: 1, stages: [] }); startEvent('harbour'); };
+}
+// The menu card shows where you are in the series.
+function seriesCard() {
+  const sr = seriesGet(), next = seriesNext(sr), done = sr.stages.filter(Boolean).length, card = $('bEvent'); if (!card) return;
+  const sub = card.querySelector('span:last-child');
+  if (!done) sub.textContent = 'Three stages: the harbour start, down the coast, and the river finish. Twelve boats, scored as a series.';
+  else if (next) sub.textContent = `Continue: stage ${EVENTS[next].stage} of 3, ${EVENTS[next].name.toLowerCase()}. You're ${ord(seriesTable(sr).findIndex(x => x.n === 'You') + 1)} overall.`;
+  else sub.textContent = `Series complete: you finished ${ord(seriesTable(sr).findIndex(x => x.n === 'You') + 1)}. Tap to start a new series.`;
+  let rs = $('bEventReset');
+  if (!rs) { rs = document.createElement('button'); rs.id = 'bEventReset'; rs.className = 'evreset'; rs.textContent = 'Start the series again from stage 1'; card.after(rs);
+    rs.addEventListener('click', () => { store.set('bluewater', { v: 1, stages: [] }); seriesCard(); }); }
+  rs.hidden = !done || !next;
+}
+function eventButton() {
+  const sr = seriesGet(), next = seriesNext(sr);
+  if (!next) store.set('bluewater', { v: 1, stages: [] });
+  startEvent(next || 'harbour');
+}
 function startRace() {
   try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; }
   const ev = EVENTS[currentEvent];
@@ -851,7 +910,7 @@ function toMenu() {
   currentEvent = null;   // the menu's Start race is a normal race; the event has its own button
   mode = 'menu'; paused = false; race = null; setRaceUi(false);
   ['help', 'pauseMenu', 'results', 'drills', 'drillCard'].forEach(id => $(id).hidden = true); $('protest').hidden = true; $('toasts').innerHTML = '';
-  $('menu').hidden = false; newDemo();
+  $('menu').hidden = false; seriesCard(); newDemo();
 }
 function newDemo() { demo = S.createRace({ bots: 6, difficulty: 'pro', autoPlayer: true }); S.step(demo, 50); }
 function pause(on) {
@@ -1017,7 +1076,8 @@ function openLinkedDrill(hash) {
 newDemo();
 openLinkedDrill(window.location.hash);
 requestAnimationFrame(loop);
-act('bEvent', () => startEvent('harbour'));
+act('bEvent', eventButton);
+seriesCard();
 // Deep link: /play/#event=harbour starts the special event straight away.
 { const m = /^#event=([a-z]+)$/.exec(window.location.hash); if (m && Object.hasOwn(EVENTS, m[1])) startEvent(m[1]); }
 window.__overlap = { get race() { return race; }, setRace(r) { race = r; }, restart() { startRace(); }, results() { showResults(); }, startRace, startEvent, openProtest, settings, cam, get mode() { return mode; } };

@@ -94,7 +94,7 @@ function makeConditions(rnd, w, opts) {
   const r = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
   const kind = opts.windKind || pick(['osc', 'osc', 'persist', 'persist', 'pressure', 'bend', 'shifty']);
   w.kind = kind; w.trend = 0; w.pres = 0;
-  const side = rnd() < 0.5 ? -1 : 1, sideW = side < 0 ? 'left' : 'right';
+  const sr = rnd(), side = opts.windSide || (sr < 0.5 ? -1 : 1), sideW = side < 0 ? 'left' : 'right';
   let tip;
   if (kind === 'osc') tip = `Oscillating breeze: swings of about ${Math.round(w.a1)}° every minute or so. Tack on the headers.`;
   else if (kind === 'persist') { w.a1 *= 0.45; w.trend = side * r(0.045, 0.07); w.base -= w.trend * 150;
@@ -127,19 +127,36 @@ function harbourTide(rnd, cond, opts) {
   cond.ctip = ebb ? `Ebb tide ${kn} kn running out through the Heads, strongest mid-harbour: it carries you up the beat, so watch the laylines.`
     : `Flood tide ${kn} kn running in, strongest mid-harbour: get out of it near the cliffs, but leave room to tack.`;
 }
+// Down the coast: a strong current band offshore running with you up the beat, nothing under the coast,
+// where the breeze is better. Inshore or offshore is the race.
+function coastCurrent(rnd, cond, opts) {
+  if (opts.current === false) { cond.current = null; cond.ctip = 'No current today.'; return; }
+  const spd = 0.18 + rnd() * 0.08, kn = (spd / KN).toFixed(1);
+  cond.current = { dir: n360((rnd() - 0.5) * 12), spd, prof: 'band', cx: 110, cw: 50, side: 1, trend: 0 };
+  cond.ctip = `A ${kn} kn current runs with you offshore on the right, in a band about 100 m out. Under the coast it's slack, but the breeze is better there.`;
+}
+// The river: light air and puffs, and a weak ebb against you, strongest mid-river.
+function riverConditions(rnd, cond, opts, w) {
+  cond.tip = `Light air, about ${Math.round(w.tws0)} kn, and patchy. ${cond.tip}`;
+  if (opts.current === false) { cond.current = null; cond.ctip = 'No current today.'; return; }
+  const spd = 0.05 + rnd() * 0.06;
+  cond.current = { dir: n360(180 + (rnd() - 0.5) * 10), spd, prof: 'channel', side: -1, trend: 0 };
+  cond.ctip = `A weak ebb runs down the river against you, strongest in the middle: in light air it matters.`;
+}
 // Current (water flow over the ground, m/s) at a point.
 function currentAt(race, t, x, y) {
   const c = race.current; if (!c) return { x: 0, y: 0 };
   let k = 1;
   if (c.prof === 'channel') k = 1.2 - 0.75 * Math.min(1, Math.abs(x) / 110);
   else if (c.prof === 'side') k = 0.5 + 0.5 * clamp(c.side * x / 110, -1, 1);
+  else if (c.prof === 'band') { const u = (x - c.cx) / c.cw; k = 0.05 + 1.15 * Math.exp(-u * u); }
   k *= Math.max(0.15, 1 + c.trend * (t / 420));
   const d = dirv(c.dir); return { x: d.x * c.spd * k, y: d.y * c.spd * k };
 }
 function windField(race, t, x, y) {
   const w = race.wind, tt = t + y / DRIFT;
   let dir = w.base + w.a1 * Math.sin(2 * Math.PI * tt / w.p1 + w.ph1) + w.a2 * Math.sin(2 * Math.PI * tt / w.p2 + w.ph2) + (w.geo || 0) * x / 100 + (w.trend || 0) * tt;
-  let tws = 12 + (w.pres || 0) * clamp(x / 100, -1.3, 1.3);
+  let tws = (w.tws0 || 12) + (w.pres || 0) * clamp(x / 100, -1.3, 1.3);
   if (race.puffs) for (const p of race.puffs) {
     const dx = x - p.x, dy = y - p.y, d2 = dx * dx + dy * dy, r2 = p.r * p.r; if (d2 >= r2) continue;
     const k = 1 - d2 / r2, wgt = k * k; tws += p.ds * wgt; dir += p.dd * wgt;
@@ -178,13 +195,14 @@ function kiteTick(race, b) {
 const dnA = b => b && b.kite ? DNK : DN;    // best running angle for this boat right now
 function spawnPuff(race, y) {
   const r = race.rnd, R = (a, b) => a + (b - a) * r();
-  return { x: R(-150, 150), y: y != null ? y : R(-140, 340), r: R(18, 40), ds: R(1.5, 4.5), dd: R(-5, 5) };
+  const top = race.course && race.course.bounds ? race.course.bounds.y1 + 10 : 340;
+  return { x: R(-150, 150), y: y != null ? y : R(-140, top), r: R(18, 40), ds: R(1.5, 4.5), dd: R(-5, 5) };
 }
 function updatePuffs(race, dt) {
   const wt = dirv(race.wind.base + 180);
   for (let i = 0; i < race.puffs.length; i++) {
     const p = race.puffs[i]; p.x += wt.x * DRIFT * dt; p.y += wt.y * DRIFT * dt;
-    if (p.y < -170 || Math.abs(p.x) > 220) race.puffs[i] = spawnPuff(race, 350 + race.rnd() * 30);
+    if (p.y < -170 || Math.abs(p.x) > 220) race.puffs[i] = spawnPuff(race, (race.course.bounds ? race.course.bounds.y1 + 20 : 350) + race.rnd() * 30);
   }
 }
 
@@ -221,16 +239,20 @@ function createRace(opts) {
   opts = opts || {};
   const seed = opts.seed != null ? opts.seed : (Math.random() * 1e9) | 0;
   const rnd = mulberry32(seed); const r = (a, b) => a + (b - a) * rnd();
-  const nBots = clamp(opts.bots != null ? opts.bots : 5, 1, opts.course === 'harbour' ? NAMES.length : 7);
+  const nBots = clamp(opts.bots != null ? opts.bots : 5, 1, SHAPES[opts.course] && SHAPES[opts.course].event ? NAMES.length : 7);
   const diff = opts.difficulty || 'normal';
   const sk = diff === 'easy' ? [0.4, 0.62] : diff === 'hard' ? [0.84, 1] : diff === 'pro' ? [1, 1] : [0.62, 0.86];
   const course = makeCourse(opts.course && opts.course !== 'random' ? opts.course : ['WL', 'WL', 'gate', 'offset', 'offsetgate', 'triangle'][Math.floor(rnd() * 6)]);
   const shoreP = opts.shore === false ? 0 : opts.shore ? 1 : 0.35;
-  if (course.shape !== 'harbour' && rnd() < shoreP) { const side = course.shape === 'triangle' ? 1 : rnd() < 0.5 ? -1 : 1; course.shore = { side, x: side * r(82, 100) }; }
+  if (!course.event && rnd() < shoreP) { const side = course.shape === 'triangle' ? 1 : rnd() < 0.5 ? -1 : 1; course.shore = { side, x: side * r(82, 100) }; }
   const wind = { base: r(-7, 7), a1: r(4, 7), p1: r(55, 85), ph1: r(0, 6.28), a2: r(1.5, 3), p2: r(18, 28), ph2: r(0, 6.28) };
   wind.geo = r(-3, 3);
-  const cond = makeConditions(rnd, wind, course.shape === 'harbour' ? Object.assign({ windKind: ['persist', 'persist', 'bend', 'osc', 'shifty'][Math.floor(rnd() * 5)] }, opts, { current: false }) : opts);
+  const evk = { harbour: ['persist', 'persist', 'bend', 'osc', 'shifty'], coast: ['pressure', 'bend', 'persist', 'pressure'], river: ['shifty', 'osc', 'pressure', 'shifty'] }[course.shape];
+  if (course.shape === 'river') { wind.tws0 = 6.5 + rnd() * 1.5; wind.a1 *= 1.3; }   // light and patchy
+  const cond = makeConditions(rnd, wind, evk ? Object.assign({ windKind: evk[Math.floor(rnd() * evk.length)], windSide: course.shape === 'coast' ? -1 : 0 }, opts, { current: false }) : opts);
   if (course.shape === 'harbour') harbourTide(rnd, cond, opts);
+  if (course.shape === 'coast') { coastCurrent(rnd, cond, opts); if (!wind.pres) wind.pres = -2; }   // the breeze is always a little better inshore
+  if (course.shape === 'river') riverConditions(rnd, cond, opts, wind);
   const flag = opts.flag && opts.flag !== 'random' ? opts.flag : ['P', 'P', 'I', 'Z', 'U', 'black'][Math.floor(rnd() * 6)];
   const race = { seed, t: -60, course, wind, rnd, kites: opts.kites !== false, current: cond.current, cond, flag, recalls: 0, startSafety: SAFETY[flag], rules: opts.rules === 'protest' ? 'protest' : 'umpire', boats: [], pairs: {}, incidents: [], events: [], frames: [], lastFrameT: -1e9, lastHistT: -1e9, over: false, W: 0, opts };
   race.boats.push(makeBoat(0, 'You', '#ffd23f', true, -6, -32, 90, 1));
@@ -252,7 +274,7 @@ function createRace(opts) {
     const pHungry = flag === 'U' || flag === 'black' ? 0.04 : race.hungry ? 0.55 : flag === 'Z' ? 0.08 : 0.12;
     if (rnd() < pHungry) b.ai.startErr -= r(0.8, 2.2) + (flag === 'P' || flag === 'I' ? 0.4 : 0);
   }
-  race.puffs = []; for (let i = 0; i < 13; i++) race.puffs.push(spawnPuff(race));
+  race.puffs = []; for (let i = 0; i < (course.bounds ? Math.round(13 * (course.bounds.y1 + 140) / 480) : 13); i++) race.puffs.push(spawnPuff(race));
   const W = windAt(race, race.t); race.W = W;
   for (const b of race.boats) { const f = windField(race, race.t, b.x, b.y); b.W = f.dir; b.tws = f.tws; b.twa = norm(b.h - b.W); b.prevTwa = b.twa; b.ctl.twa = b.twa; b.tack = b.twa < 0 ? 'S' : 'P'; }
   return race;
@@ -280,7 +302,11 @@ const SHAPES = {
   triangle: { name: 'Triangle: beat, two reaches, beat', legs: [['beat', 'W'], ['reach', 'X'], ['reach', 'L'], ['beat']] },
   // Special event (Boxing Day Bluewater Special, stage 1): a crowded start between the cliffs, a beat out to a
   // turning mark off the Heads, then a reach to the sea buoy finish. Not in the random rotation.
-  harbour: { name: 'Harbour start: beat to the Heads, reach to sea', legs: [['beat', 'H'], ['reach']], event: true }
+  harbour: { name: 'Harbour start: beat to the Heads, reach to sea', legs: [['beat', 'H'], ['reach']], event: true },
+  // Stage 2: one long beat down the coast into the southerly, the current offshore against the breeze inshore.
+  coast: { name: 'Down the coast: one long beat into the southerly', legs: [['beat']], event: true },
+  // Stage 3: a light, patchy beat up a winding river to the finish line.
+  river: { name: 'The river finish: a light-air beat up the river', legs: [['beat']], event: true }
 };
 function makeCourse(shape) {
   const M = (id, name, x, y, sense, extra) => Object.assign({ id, name, x, y, r: 0.8, sense }, extra || {});
@@ -299,7 +325,22 @@ function makeCourse(shape) {
                 { side: 1, name: 'cliffs', pts: [[-110, 110], [140, 110], [215, 82], [258, 64]] }];
     c.finish = { a: { x: -140, y: 282 }, b: { x: -140, y: 322 }, name: 'sea buoy finish' };   // crossed heading west
     c.bounds = { x0: -160, x1: 125, y0: -70, y1: 335 };
+    c.shores[0].spectators = c.shores[1].spectators = true;
+  } else if (c.shape === 'coast') {
+    c.cb.x = 56; c.pin.x = -56;
+    // The coast on the left, with two headlands; open sea to the right. The finish line is across the course.
+    c.shores = [{ side: -1, name: 'coast', pts: [[-110, -125], [60, -100], [130, -62], [200, -95], [300, -105], [360, -66], [430, -98], [520, -96]] }];
+    c.finish = { a: { x: -70, y: 470 }, b: { x: 140, y: 470 }, name: 'finish line' };   // crossed heading north
+    c.bounds = { x0: -140, x1: 170, y0: -70, y1: 500 };
+  } else if (c.shape === 'river') {
+    c.cb.x = 52; c.pin.x = -52;
+    // A river winding to the right then back, banks on both sides, the finish line across it.
+    c.shores = [{ side: -1, name: 'riverbank', bank: true, pts: [[-110, -100], [70, -95], [150, -55], [230, -50], [310, -95], [450, -105]] },
+                { side: 1, name: 'riverbank', bank: true, pts: [[-110, 100], [70, 105], [150, 135], [230, 135], [310, 75], [450, 60]] }];
+    c.finish = { a: { x: -95, y: 400 }, b: { x: 55, y: 400 }, name: 'finish line' };
+    c.bounds = { x0: -125, x1: 150, y0: -70, y1: 430 };
   }
+  c.event = !!sh.event;
   for (const [kind, ...ids] of sh.legs) {
     const marks = ids.map(id => all[id]); c.legs.push({ kind, marks, finish: !ids.length });
     for (const m of marks) if (!c.marks.includes(m)) c.marks.push(m);
@@ -313,7 +354,8 @@ function makeCourse(shape) {
     const u1 = unit(cen.x - prev.x, cen.y - prev.y), u2 = unit(cen.x - next.x, cen.y - next.y), o = unit(u1.x + u2.x, u1.y + u2.y);
     lg.out = o; lg.inH = bearing(cen.x - prev.x, cen.y - prev.y); lg.outH = bearing(next.x - cen.x, next.y - cen.y);
   });
-  c.W = c.legs[0].marks[0] || all.W; c.L = c.marks.includes(all.L) ? all.L : null;   // kept for older code paths
+  // The first leg's mark, or for a course that's one beat to a finish line, the middle of that line.
+  c.W = c.legs[0].marks[0] || (c.finish ? { id: 'F', name: 'finish line', x: (c.finish.a.x + c.finish.b.x) / 2, y: (c.finish.a.y + c.finish.b.y) / 2, r: 0.8 } : all.W); c.L = c.marks.includes(all.L) ? all.L : null;   // kept for older code paths
   return c;
 }
 function centre(ms) { return { x: ms.reduce((s, m) => s + m.x, 0) / ms.length, y: ms.reduce((s, m) => s + m.y, 0) / ms.length }; }
@@ -1212,12 +1254,14 @@ function strategicHeading(race, b) {
   const c = race.course, W = b.W, ai = b.ai;
   if (race.t < 0) return prestartHeading(race, b);
   if (!b.started) {
-    if (b.x > c.cb.x - 3 && b.y > -7) return steer(b, { x: c.cb.x - 2, y: -9 }, W, true);
-    if (b.x < c.pin.x + 2 && b.y > -5) return steer(b, { x: c.pin.x + 3, y: -7 }, W, true);
+    // (First: a boat that must sail round an end. The ends' keep-off rules below would otherwise send her
+    // back inside the committee boat every time she tried to get round it.)
     if (b.roundEnd) {   // out past the nearer end on the course side, then down across the extension
       const e = b.x < 0 ? c.pin.x - 7 : c.cb.x + 7, outside = b.x < c.pin.x - 2 || b.x > c.cb.x + 2;
       return steer(b, outside && b.y > -1 ? { x: e, y: -8 } : { x: e, y: 4 }, W, true);
     }
+    if (b.x > c.cb.x - 3 && b.y > -7) return steer(b, { x: c.cb.x - 2, y: -9 }, W, true);
+    if (b.x < c.pin.x + 2 && b.y > -5) return steer(b, { x: c.pin.x + 3, y: -7 }, W, true);
     if (b.returning || bowPt(b).y > 0) return steer(b, { x: clamp(b.x * 0.92, c.pin.x + 4, c.cb.x - 6), y: -10 }, W, true);
     return steer(b, { x: clamp(b.x, c.pin.x + 3, c.cb.x - 5), y: 8 }, W, false);
   }
@@ -1301,6 +1345,7 @@ function strategicHeading(race, b) {
   if (lg && lg.finish && c.finish) {   // a separate finish line: sail through the middle of it
     const f = c.finish, ex = f.b.x - f.a.x, ey = f.b.y - f.a.y, l = Math.hypot(ex, ey), u = clamp(((b.x - f.a.x) * ex + (b.y - f.a.y) * ey) / (l * l), 0.25, 0.75);
     const P = { x: f.a.x + ex * u - ey / l * 8, y: f.a.y + ey * u + ex / l * 8 };   // 8 m past it
+    if (lg.kind === 'beat') upwindStrategy(race, b, lead(b, P));
     return steer(b, P, W, false);
   }
   const P = { x: clamp(b.x * 0.6, c.pin.x + 5, c.cb.x - 7), y: 3 };
@@ -1487,7 +1532,8 @@ function substep(race, dt) {
   if (race.rules === 'protest') hearings(race);
   if (!race.over) {
     const first = race.boats.reduce((m, b) => b.finished && b.finishT < m ? b.finishT : m, 1e9);
-    if (race.boats.every(b => b.finished) || t > Math.max(540, Math.min(first + 240, 900))) {
+    const lim = race.course.event ? Math.max(600, Math.min(first + 300, 1000)) : Math.max(540, Math.min(first + 240, 900));   // light-air event stages run long
+    if (race.boats.every(b => b.finished) || t > lim) {
       for (const b of race.boats) if (!b.finished) b.dnf = true;
       race.over = true; event(race, 'Race complete', 'info');
     }
