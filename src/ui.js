@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const analytics = window.MarkRoomAnalytics;
 function track(event, details) { try { analytics?.track(event, details); } catch {} }
 let analyticsRace = null, analyticsDrill = null;
-function raceData(r) { return { course: r.course.shape, difficulty: settings.difficulty, fleet: r.boats.length, rules: r.rules }; }
+function raceData(r) { return { course: r.course.shape, difficulty: settings.difficulty, fleet: S.fleetOf(r).length, rules: r.rules }; }
 function newAttempt() { try { return analytics?.attempt() || null; } catch { return null; } }
 function elapsed(a) { return Math.min(86400, Math.max(0, Math.round((performance.now()-a.started)/1000))); }
 function completeRace(r) {
@@ -140,6 +140,7 @@ function drawShore(st) {
     for (let y = Math.floor((cam.y - VH / cam.z) / 40) * 40; y < cam.y + VH / cam.z; y += 40) { const [lx, ly] = w2s(sh.x + sh.side * 14, y); label('Shore', lx, ly, '#e8f0d8', 'rgba(0,0,0,.25)', 10); }
     return;
   }
+  if (c.lands) drawLands(c);
   // Cliffs: sandstone face, bush on top, and the spectator fleet anchored off the rocks
   for (const sh of c.shores || []) {
     const p = sh.pts, poly = (off, far) => { ctx.beginPath(); p.forEach(([y, x], i) => { const [sx, sy] = w2s(x + sh.side * off, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
@@ -157,7 +158,49 @@ function drawShore(st) {
     }
     const lab = sh.spectators ? 'Cliffs · spectator fleet' : sh.bank ? 'Riverbank' : 'Coast';
     for (let i = 1; i < p.length; i += 2) { const [lx, ly] = w2s((p[i][1] + p[i - 1][1]) / 2 + sh.side * 24, (p[i][0] + p[i - 1][0]) / 2); label(lab, lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10); }
+    if (sh.head) { const tip = p[p.length - 1], [hx, hy] = w2s(tip[1] + sh.side * 16, tip[0] - 6); label(sh.head, hx, hy, '#fff6dc', 'rgba(0,0,0,.45)', 12); }
   }
+}
+// Land as polygons: bush, with a sandstone cliff band round the coast (clipped inside), the spectator fleet
+// anchored off the cliffs, and names.
+const FAR_EDGE = 300;
+function landPath(ld) { ctx.beginPath(); ld.poly.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.closePath(); }
+function coastEdges(ld) {   // the real coastline: every edge but the long ones that only close the polygon off-screen
+  if (ld._coast) return ld._coast; const P = ld.poly, out = [];
+  const bx = ld.box || [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))];
+  const onBox = (a, b) => (a[0] === b[0] && (a[0] === bx[0] || a[0] === bx[2])) || (a[1] === b[1] && (a[1] === bx[1] || a[1] === bx[3]));
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > FAR_EDGE || onBox(a, b)) continue;
+    let nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (S.landNear(ld, mx + nx * 2, my + ny * 2).d < 0) { nx = -nx; ny = -ny; }   // normal pointing out to the water
+    out.push({ a, b, l, nx, ny }); }
+  return (ld._coast = out);
+}
+function drawLands(c) {
+  for (const ld of c.lands) {
+    ctx.save(); landPath(ld); ctx.fillStyle = ld.island ? '#4a6a3e' : '#3f5a37'; ctx.fill(); ctx.clip();
+    ctx.strokeStyle = '#c99a62'; ctx.lineWidth = (ld.island ? 5 : 9) * 2 * cam.z; ctx.lineJoin = 'round'; ctx.beginPath();
+    for (const e of coastEdges(ld)) { const [ax, ay] = w2s(e.a[0], e.a[1]), [bx, by] = w2s(e.b[0], e.b[1]); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (const e of coastEdges(ld)) { const [ax, ay] = w2s(e.a[0], e.a[1]), [bx, by] = w2s(e.b[0], e.b[1]); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+    ctx.stroke();
+    if (ld.spectators) for (const e of coastEdges(ld)) for (let u = 10; u < e.l - 6; u += 22) {   // spectator boats, nosed in under the cliffs
+      const x0 = e.a[0] + (e.b[0] - e.a[0]) * u / e.l, y0 = e.a[1] + (e.b[1] - e.a[1]) * u / e.l, k = Math.sin((x0 * 7.1 + y0) * 12.9898) * 43758.5453, f = k - Math.floor(k);
+      const x = x0 + e.nx * (11 + f * 6), y = y0 + e.ny * (11 + f * 6), [sx, sy] = w2s(x, y), z = cam.z;
+      if (sx < -20 || sy < -20 || sx > VW + 20 || sy > VH + 20) continue;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(e.nx, e.ny) + (f - 0.5) * 1.2);
+      ctx.fillStyle = ['#f4f1ea', '#e8e3d8', '#d9e4ee'][Math.floor(f * 3)]; ctx.fillRect(-1.3 * z, -3 * z, 2.6 * z, 6 * z);
+      ctx.fillStyle = 'rgba(30,40,50,.5)'; ctx.fillRect(-0.9 * z, -1 * z, 1.8 * z, 1.6 * z); ctx.restore();
+    }
+    if (ld.label) { const [lx, ly] = w2s(ld.label.x, ld.label.y); label(ld.name, lx, ly, '#f3ead8', 'rgba(0,0,0,.35)', 10); }
+    for (const h of ld.heads || []) { const [hx, hy] = w2s(h.x + (h.dx || 0), h.y + (h.dy || 0)); label(h.name, hx, hy, '#fff6dc', 'rgba(0,0,0,.45)', 12); }
+    if (ld.cliff && !ld.island) for (const e of coastEdges(ld)) if (e.l > 60) { const [lx, ly] = w2s((e.a[0] + e.b[0]) / 2 - e.nx * 24, (e.a[1] + e.b[1]) / 2 - e.ny * 24); label('Cliffs · spectator fleet', lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10); }
+  }
+}
+function drawFrontLine(c, t) {   // the big boats' start line, with a flag boat at each end
+  const f = c.frontLine; if (!f) return;
+  ctx.setLineDash([6, 8]); ctx.lineWidth = 1.6; ctx.strokeStyle = t < 0 ? 'rgba(200,170,255,.75)' : 'rgba(200,170,255,.35)'; line(f.a, f.y, f.b, f.y); ctx.setLineDash([]);
+  buoy({ x: f.a, y: f.y, r: 0.8 }, '#b79cff'); buoy({ x: f.b, y: f.y, r: 0.8 }, '#b79cff', 'Big boats\' line');
 }
 function drawCourse(st) {
   const c = st.race.course, W = st.W, Z = S.ZONE;
@@ -169,6 +212,7 @@ function drawCourse(st) {
   }
   ctx.setLineDash([8, 7]); ctx.lineWidth = 2; ctx.strokeStyle = st.t < 0 ? 'rgba(255,190,90,.8)' : 'rgba(255,255,255,.55)';
   line(c.pin.x, c.pin.y, c.cb.x, c.cb.y); ctx.setLineDash([]);
+  drawFrontLine(c, st.t);
   if (c.finish) {   // a separate finish line, with a buoy at each end
     const f = c.finish; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(160,230,255,.7)'; line(f.a.x, f.a.y, f.b.x, f.b.y); ctx.setLineDash([]);
     buoy({ x: f.a.x, y: f.a.y, r: 0.8 }, '#8fe3ff'); buoy({ x: f.b.x, y: f.b.y, r: 0.8 }, '#8fe3ff', 'Finish');
@@ -255,15 +299,15 @@ function drawBoat(b, st, hl) {
     ctx.globalAlpha = b.fin && !b.isPlayer ? 0.45 : 1;
   }
   // labels
-  let tag = b.name; const ly = sy - Math.max(18, 3.4 * cam.z);
-  label(tag, sx, ly, b.isPlayer ? '#ffe58a' : '#fff', 'rgba(0,0,0,.4)', 11);
+  let tag = b.name; const rb = st.race.boats[b.id], big = rb && rb.maxi; const ly = sy - Math.max(18, 3.4 * cam.z);
+  label(tag, sx, ly, b.isPlayer ? '#ffe58a' : big ? '#2a1f45' : '#fff', big ? 'rgba(205,185,255,.9)' : 'rgba(0,0,0,.4)', 11);   // big boats: lilac tags, like their start line
   let bx = sx, by = ly - 16;
   if (b.ret) label('OCS', bx, by, '#1a1200', '#ffb347', 10), by -= 16;
   if (b.owed && !b.pen) label(st.live ? (b.owed === 2 ? '2 turns' : '1 turn') : 'owes turns', bx, by, '#fff', '#c8323b', 10), by -= 16;
   if (b.fin && st.live && b.b) { const pl = place(st.race, b.b); if (pl) label(pl, bx, by, '#0d2', 'rgba(0,0,0,.5)', 10); }
   ctx.globalAlpha = 1;
 }
-function place(r, b) { if (!b.finished) return null; const s = S.scores(r).find(q => q.b === b); if (b.dsq) return b.flagPen || 'DSQ'; return ord(s.pts) + (s.code ? ' (' + s.code + ')' : ''); }
+function place(r, b) { if (!b.finished) return null; if (b.maxi) return b.dsq ? 'DSQ' : ord(r.boats.filter(o => o.maxi && o.finished && !o.dsq && o.finishT <= b.finishT).length) + ' (maxi)'; const s = S.scores(r).find(q => q.b === b); if (b.dsq) return b.flagPen || 'DSQ'; return ord(s.pts) + (s.code ? ' (' + s.code + ')' : ''); }
 function drawHelper(st) {
   const r = st.race, me = r.boats[0]; if (me.finished) return;
   const near = r.boats.filter(o => o !== me && !o.finished && S.hyp(o, me) < 22).sort((a, b) => S.hyp(a, me) - S.hyp(b, me)).slice(0, 3);
@@ -294,6 +338,9 @@ function drawMinimap(st) {
   ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(c.pin.x), Y(0)); ctx.lineTo(X(c.cb.x), Y(0)); ctx.stroke();
   ctx.fillStyle = '#ffb020'; for (const m of c.marks) { ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), 2.5, 0, 7); ctx.fill(); }
   if (c.shore && !c.shores) { const xs = Math.max(x0, Math.min(x0 + w, X(c.shore.x))); ctx.fillStyle = 'rgba(80,120,70,.8)'; c.shore.side < 0 ? ctx.fillRect(x0, y0 + 4, xs - x0, h - 8) : ctx.fillRect(xs, y0 + 4, x0 + w - xs, h - 8); }
+  if (c.lands) { ctx.save(); roundRect(x0, y0, w, h, 10); ctx.clip(); ctx.fillStyle = 'rgba(110,130,80,.85)';
+    for (const ld of c.lands) { ctx.beginPath(); ld.poly.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); }
   for (const sh of c.shores || []) { ctx.fillStyle = 'rgba(110,130,80,.85)'; ctx.beginPath(); sh.pts.forEach(([y, x], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
     const edge = sh.side < 0 ? x0 : x0 + w; ctx.lineTo(edge, Y(sh.pts[sh.pts.length - 1][0])); ctx.lineTo(edge, Y(sh.pts[0][0])); ctx.closePath(); ctx.fill(); }
   if (c.finish) { ctx.strokeStyle = 'rgba(160,230,255,.8)'; ctx.beginPath(); ctx.moveTo(X(c.finish.a.x), Y(c.finish.a.y)); ctx.lineTo(X(c.finish.b.x), Y(c.finish.b.y)); ctx.stroke(); }
@@ -356,8 +403,8 @@ function updateHud() {
   if (me.finished) leg = me.flagPen ? `Finished — ${me.flagPen} (${me.flagPen === 'UFD' ? 'U' : 'black'} flag)` : me.dsq ? (me.dsqReason ? 'Finished — DSQ after a hearing' : 'Finished — DSQ (penalty not taken)') : 'Finished ' + place(r, me);
   else if (r.t < 0) leg = `${r.flag === 'black' ? 'Black' : r.flag} flag · ${me.iflag ? 'over in the last minute: round an end after the gun' : me.flagHit ? (me.flagHit === 'Z' ? 'in the triangle: 20% penalty' : 'in the triangle: disqualified') : 'be on the line at 0:00'}`;
   else if (!me.started) leg = me.roundEnd ? 'I flag: sail round an end of the line, then start' : me.returning ? 'OCS! Dip back below the line' : (S.bowY(me) > 0 ? 'Not started — return below the line' : 'Cross the line to start');
-  else { const lg = c.legs[me.leg - 1], K = { beat: 'Beat', run: 'Run', reach: 'Reach' }[lg.kind];
-    leg = `${K} ${me.leg}/${c.legs.length} → ` + (lg.finish ? 'Finish line' : lg.marks.length > 1 ? 'Gate: round either mark' : `${lg.marks[0].name[0].toUpperCase() + lg.marks[0].name.slice(1)} (to ${lg.marks[0].sense < 0 ? 'starboard' : 'port'})`); }
+  else { const lg = c.legs[me.leg - 1], K = { beat: 'Beat', run: 'Run', reach: 'Reach' }[S.legKind(r, me)];
+    leg = `${K} ${me.leg}/${c.legs.length} → ` + (S.viaOf(r, me) ? 'round the bend to the Heads' : lg.finish ? 'Finish line' : lg.marks.length > 1 ? 'Gate: round either mark' : `${lg.marks[0].name[0].toUpperCase() + lg.marks[0].name.slice(1)} (to ${lg.marks[0].sense < 0 ? 'starboard' : 'port'})`); }
   for (const ps of Object.values(r.pairs)) { const q = ps.r20; if (!q) continue;
     if (q.hailer === 0 && q.reply && q.reply !== 'none' && !q.done) leg = 'Tack now! (rule 20)';
     if (q.hailed === 0 && !q.reply) leg = 'Hailed for room to tack: tack, or YOU TACK'; }
@@ -366,7 +413,7 @@ function updateHud() {
   if (r.drill && !r.drillOver && !/Tack now|Hailed|Kite/.test(leg)) leg = 'Drill: ' + r.drill.title;
   $('leg').textContent = leg;
   const st = S.standings(r), pos = st.indexOf(me) + 1;
-  $('pos').innerHTML = r.t < 0 ? `<small>${r.boats.length} boats</small>` : `${pos}<small>/${r.boats.length}</small>`;
+  $('pos').innerHTML = r.t < 0 ? `<small>${st.length} boats</small>` : `${pos}<small>/${st.length}</small>`;
   const kn = (me.v / S.KN).toFixed(1), tw = Math.round(Math.abs(me.twa)), tk = me.twa < 0 ? 'stbd' : 'port';
   let extra = '';
   const wLine = S.windField(r, r.t, 0, 0).dir;
@@ -647,7 +694,7 @@ function skipToEnd() {
 }
 function showResults() {
   resultsShown = true; const r = race, me = r.boats[0];
-  const sc = S.scores(r), order = r.over || r.boats.every(b => b.finished) ? sc.map(q => q.b) : S.standings(r);
+  const fl = S.fleetOf(r), sc = S.scores(r), order = r.over || fl.every(b => b.finished) ? sc.map(q => q.b) : S.standings(r);
   const rows = order.map((b, i) => { const q = sc.find(x => x.b === b);
     const notes = [];
     if (b.ocs) notes.push('OCS, returned'); if (b.served) notes.push(b.served + ' penalt' + (b.served > 1 ? 'ies' : 'y') + ' served');
@@ -659,12 +706,14 @@ function showResults() {
     return `<tr class="${b.isPlayer ? 'me' : ''}"><td class="n">${b.finished && !b.dsq ? q.pts : '–'}</td><td><span class="dot" style="background:${b.color}"></span>${esc(b.name)}<div class="note">${notes.join(' · ')}</div></td><td class="mono" style="text-align:right">${res}</td></tr>`;
   }).join('');
   const hs = r.incidents.filter(x => x.status === 'hail');
-  $('resTable').innerHTML = rows + (hs.length ? `<tr><td colspan="3" style="padding-top:14px"><b>Hearings</b></td></tr>` + hs.map(x => `<tr><td colspan="3" class="note" style="color:#d3e0ea">${x.verdict ? esc(x.verdict.text) : esc(`${r.boats[x.protestor].name} v ${r.boats[x.protestor === x.fault ? x.other : (x.fault != null ? x.fault : x.other)].name}: waiting for both boats to finish.`)}</td></tr>`).join('') : '');
+  const mx = r.boats.filter(b => b.maxi).sort((a, b) => (a.finished && !a.dsq ? a.finishT : 1e9) - (b.finished && !b.dsq ? b.finishT : 1e9));
+  const mrows = mx.length ? `<tr><td colspan="3" style="padding-top:14px"><b>Big boats</b> <span class="note">(own start line, own race, not scored with yours)</span></td></tr>` + mx.map((b, i) => `<tr><td class="n">${b.finished && !b.dsq ? i + 1 : '–'}</td><td><span class="dot" style="background:${b.color}"></span>${esc(b.name)}</td><td class="mono" style="text-align:right">${b.finished ? (b.dsq ? 'DSQ' : fmt(b.finishT)) : r.over ? 'DNF' : 'racing'}</td></tr>`).join('') : '';
+  $('resTable').innerHTML = rows + mrows + (hs.length ? `<tr><td colspan="3" style="padding-top:14px"><b>Hearings</b></td></tr>` + hs.map(x => `<tr><td colspan="3" class="note" style="color:#d3e0ea">${x.verdict ? esc(x.verdict.text) : esc(`${r.boats[x.protestor].name} v ${r.boats[x.protestor === x.fault ? x.other : (x.fault != null ? x.fault : x.other)].name}: waiting for both boats to finish.`)}</td></tr>`).join('') : '');
   const pl = place(r, me), mine = r.incidents.filter(x => x.fault === 0 && x.kind !== 'protest').length, vs = r.incidents.filter(x => x.other === 0 && x.fault != null).length;
   $('resTitle').textContent = r.over ? 'Results' : 'Results (boats still racing)';
   const pend = r.incidents.filter(x => x.status === 'hail' && !x.verdict).length, sk = $('bSkip');
   sk.hidden = r.over || !me.finished || !!r.drill; sk.textContent = pend ? `Finish the race now and hear ${pend} protest${pend > 1 ? 's' : ''}` : 'Finish the race now';
-  $('resSum').textContent = (me.flagPen ? `${me.flagPen}: in the start triangle under the ${me.flagPen === 'UFD' ? 'U' : 'black'} flag.` : me.dsq ? (me.dsqReason ? `Disqualified after a hearing (${me.dsqReason}).` : 'Disqualified: you finished with a penalty owed.') : `You finished ${pl} of ${r.boats.length}.`) + ` ${mine} foul${mine === 1 ? '' : 's'} by you, ${vs} against you. Replay any incident in the protest room.`;
+  $('resSum').textContent = (me.flagPen ? `${me.flagPen}: in the start triangle under the ${me.flagPen === 'UFD' ? 'U' : 'black'} flag.` : me.dsq ? (me.dsqReason ? `Disqualified after a hearing (${me.dsqReason}).` : 'Disqualified: you finished with a penalty owed.') : `You finished ${pl} of ${fl.length}.`) + ` ${mine} foul${mine === 1 ? '' : 's'} by you, ${vs} against you. Replay any incident in the protest room.`;
   const db = r.over || me.finished ? (r.debrief = r.debrief || debrief(r)) : null;
   $('debrief').innerHTML = db ? `<h3>Debrief</h3>${db.tips.length ? `<div class="tips">${db.tips.map(t => `<p>• ${esc(t)}</p>`).join('')}</div>` : '<div class="tips"><p>Clean race. Nothing obvious to work on.</p></div>'}${db.rows.map(([a, b]) => `<p><b>${esc(a)}.</b> ${esc(b)}</p>`).join('')}` : '';
   seriesPanel(r);
@@ -826,7 +875,7 @@ function setRaceUi(on) { $('hud').hidden = !on; $('controls').hidden = !on; $('t
 // Special events: their own course and fleet, your other settings. 'Race again' keeps you in the event.
 const EVENTS = {
   harbour: { course: 'harbour', bots: 11, stage: 1, name: 'The harbour start', title: 'Bluewater Special · Stage 1: the harbour start',
-    brief: 'Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20). Round the Heads mark to port, then reach to the sea buoy.' },
+    brief: 'Up the harbour past Shark Island, round the bend and out through the Heads. Round the turning mark to starboard, then turn right down the coast to the finish. The big boats start from their own line further up the harbour: they are not in your race, but the rules still apply. Cliffs and the island: hail for room to tack if a boat pins you against them (rule 20).' },
   coast: { course: 'coast', bots: 11, stage: 2, name: 'Down the coast', title: 'Bluewater Special · Stage 2: down the coast',
     brief: 'One long beat into the southerly. The current runs with you offshore; the breeze is better under the coast. Pick your side, and mind the headlands.' },
   river: { course: 'river', bots: 11, stage: 3, name: 'The river finish', title: 'Bluewater Special · Stage 3: the river finish',
@@ -842,7 +891,7 @@ function seriesGet() { const v = store.get('bluewater', null); return v && v.v =
 function seriesRecord(r) {
   const ev = EVENTS[r.event]; if (!ev || r.seriesDone || !r.over) return; r.seriesDone = true;
   const sr = seriesGet(), pts = {}; for (const q of S.scores(r)) pts[q.b.name] = q.pts;
-  sr.stages[ev.stage - 1] = { pts, fleet: r.boats.length };
+  sr.stages[ev.stage - 1] = { pts, fleet: S.fleetOf(r).length };
   store.set('bluewater', sr);
 }
 function seriesTable(sr) {
@@ -964,9 +1013,9 @@ const act = (id, fn) => $(id).addEventListener('click', e => { e.preventDefault(
 const meB = () => race && race.boats[0];
 function snapAngle(a) { const me = meB(); if (!me || (me.pen && me.pen.auto) || paused) return; if (a === S.DN && me.kite) a = S.DNK; const s = me.twa < 0 ? -1 : 1; me.ctl.man = null; me.ctl.mode = 'twa'; me.ctl.twa = s * a; }
 act('bTack', () => { const me = meB(); if (me && !paused) S.tackOrGybe(race, me); });
-function reachTwa(r, me) { const f = r.course.finish, lg = S.legOf(r, me), m = S.nextMark(r, me) || (f && lg && lg.finish ? { x: (f.a.x + f.b.x) / 2 - 6, y: (f.a.y + f.b.y) / 2 } : null); if (!m) return null; const t = S.norm(S.bearing(m.x - me.x, m.y - me.y) - me.W); return Math.abs(t) < S.CH ? null : Math.max(-S.DN, Math.min(S.DN, t)); }
+function reachTwa(r, me) { const f = r.course.finish, lg = S.legOf(r, me), m = S.viaOf(r, me) || S.nextMark(r, me) || (f && lg && lg.finish ? { x: (f.a.x + f.b.x) / 2 - 6, y: (f.a.y + f.b.y) / 2 } : null); if (!m) return null; const t = S.norm(S.bearing(m.x - me.x, m.y - me.y) - me.W); return Math.abs(t) < S.CH ? null : Math.max(-S.DN, Math.min(S.DN, t)); }
 act('bAuto', () => { const me = meB(); if (!me) return;
-  if (me.started && S.legKind(race, me) === 'reach') { const t = reachTwa(race, me); if (t != null && !(me.pen && me.pen.auto) && !paused) { me.ctl.man = null; me.ctl.mode = 'twa'; me.ctl.twa = t; } }
+  if (me.started && S.legKind(race, me) === 'reach') { const t = reachTwa(race, me); if (t == null) snapAngle(S.CH); else if (!(me.pen && me.pen.auto) && !paused) { me.ctl.man = null; me.ctl.mode = 'twa'; me.ctl.twa = t; } }
   else snapAngle(legUp(race, me) ? S.CH : S.DN);
   updateHud(); });
 act('bAct', doAction);

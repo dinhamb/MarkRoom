@@ -85,6 +85,9 @@ function onPortOf(X, Y) { const s = stbv(Y.h); return (X.x - Y.x) * s.x + (X.y -
 const NAMES = [['Red', '#e5484d'], ['Blue', '#3e63dd'], ['Green', '#2f9e66'], ['Violet', '#8e4ec6'], ['Orange', '#f76b15'], ['Teal', '#12a594'], ['Pink', '#d6409f'],
   // big-fleet events only
   ['Navy', '#2c3e9e'], ['Coral', '#ff8a70'], ['Lime', '#8cc63f'], ['Sky', '#4fb8e8'], ['Ruby', '#a8123e'], ['Slate', '#7a8aa0'], ['Mint', '#56d0a2'], ['Brown', '#9a6b4f']];
+// The big boats in the harbour start: their own start line further up, their own race (not scored with yours).
+const MAXIS = [['Black', '#23272d'], ['Silver', '#b9c2cc'], ['White', '#f4f6f7'], ['Bronze', '#b07d3a']];
+const MAXI_SPEED = 1.2;
 
 // Wind field: oscillating shifts that travel down the course (so the wind upwind of you is your future wind),
 // a small persistent bias across the course, and puffs that drift downwind carrying extra pressure and a local shift.
@@ -123,17 +126,17 @@ function makeConditions(rnd, w, opts) {
 function harbourTide(rnd, cond, opts) {
   if (opts.current === false) { cond.current = null; cond.ctip = 'Slack water: no tide today.'; return; }
   const ebb = rnd() < 0.55, spd = 0.12 + rnd() * 0.12, kn = (spd / KN).toFixed(1);
-  cond.current = { dir: n360((ebb ? 0 : 180) + (rnd() - 0.5) * 10), spd, prof: 'channel', side: -1, trend: 0 };
-  cond.ctip = ebb ? `Ebb tide ${kn} kn running out through the Heads, strongest mid-harbour: it carries you up the beat, so watch the laylines.`
-    : `Flood tide ${kn} kn running in, strongest mid-harbour: get out of it near the cliffs, but leave room to tack.`;
+  cond.current = { dir: ebb ? 0 : 180, ebb, spd, prof: 'harbour', trend: 0, axis: [[0, -150], [0, 110], [45, 158], [115, 180], [225, 170], [340, 168]] };
+  cond.ctip = ebb ? `Ebb tide ${kn} kn running out round the bend and through the Heads, strongest mid-channel: it carries you up the harbour, so watch the laylines.`
+    : `Flood tide ${kn} kn running in through the Heads and round the bend, strongest mid-channel: get out of it near the cliffs, but leave room to tack.`;
 }
 // Down the coast: a strong current band offshore running with you up the beat, nothing under the coast,
 // where the breeze is better. Inshore or offshore is the race.
 function coastCurrent(rnd, cond, opts) {
   if (opts.current === false) { cond.current = null; cond.ctip = 'No current today.'; return; }
   const spd = 0.18 + rnd() * 0.08, kn = (spd / KN).toFixed(1);
-  cond.current = { dir: n360((rnd() - 0.5) * 12), spd, prof: 'band', cx: 110, cw: 50, side: 1, trend: 0 };
-  cond.ctip = `A ${kn} kn current runs with you offshore on the right, in a band about 100 m out. Under the coast it's slack, but the breeze is better there.`;
+  cond.current = { dir: n360((rnd() - 0.5) * 12), spd, prof: 'band', cx: -110, cw: 50, side: -1, trend: 0 };
+  cond.ctip = `A ${kn} kn current runs with you offshore on the left, in a band about 100 m out. Under the coast it's slack, but the breeze is better there.`;
 }
 // The river: light air and puffs, and a weak ebb against you, strongest mid-river.
 function riverConditions(rnd, cond, opts, w) {
@@ -147,6 +150,12 @@ function riverConditions(rnd, cond, opts, w) {
 function currentAt(race, t, x, y) {
   const c = race.current; if (!c) return { x: 0, y: 0 };
   let k = 1;
+  if (c.prof === 'harbour') {   // follows the channel round the bend; weak outside the Heads
+    let bd = 1e18, ex = 0, ey = 1; const A = c.axis;
+    for (let i = 1; i < A.length; i++) { const [x1, y1] = A[i - 1], [x2, y2] = A[i], dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy, u = clamp(((x - x1) * dx + (y - y1) * dy) / l2, 0, 1), d2 = (x - x1 - dx * u) ** 2 + (y - y1 - dy * u) ** 2; if (d2 < bd) { bd = d2; const l = Math.sqrt(l2); ex = dx / l; ey = dy / l; } }
+    k = (1.2 - 0.75 * Math.min(1, Math.sqrt(bd) / 100)) * (x > 238 ? 0.3 : 1) * Math.max(0.15, 1 + c.trend * (t / 420));
+    const s = c.ebb ? 1 : -1; return { x: ex * s * c.spd * k, y: ey * s * c.spd * k };
+  }
   if (c.prof === 'channel') k = 1.2 - 0.75 * Math.min(1, Math.abs(x) / 110);
   else if (c.prof === 'side') k = 0.5 + 0.5 * clamp(c.side * x / 110, -1, 1);
   else if (c.prof === 'band') { const u = (x - c.cx) / c.cw; k = 0.05 + 1.15 * Math.exp(-u * u); }
@@ -249,9 +258,10 @@ function createRace(opts) {
   wind.geo = r(-3, 3);
   const evk = { harbour: ['persist', 'persist', 'bend', 'osc', 'shifty'], coast: ['pressure', 'bend', 'persist', 'pressure'], river: ['shifty', 'osc', 'pressure', 'shifty'] }[course.shape];
   if (course.shape === 'river') { wind.tws0 = 6.5 + rnd() * 1.5; wind.a1 *= 1.3; }   // light and patchy
-  const cond = makeConditions(rnd, wind, evk ? Object.assign({ windKind: evk[Math.floor(rnd() * evk.length)], windSide: course.shape === 'coast' ? -1 : 0 }, opts, { current: false }) : opts);
+  if (course.shape === 'harbour') wind.base = -45 + rnd() * 57;   // north-west to a touch east of north: a beat or a fetch up the harbour, a reach out through the Heads
+  const cond = makeConditions(rnd, wind, evk ? Object.assign({ windKind: evk[Math.floor(rnd() * evk.length)], windSide: course.shape === 'coast' ? 1 : 0 }, opts, { current: false }) : opts);
   if (course.shape === 'harbour') harbourTide(rnd, cond, opts);
-  if (course.shape === 'coast') { coastCurrent(rnd, cond, opts); if (!wind.pres) wind.pres = -2; }   // the breeze is always a little better inshore
+  if (course.shape === 'coast') { coastCurrent(rnd, cond, opts); if (!wind.pres) wind.pres = 2; }   // the breeze is always a little better inshore
   if (course.shape === 'river') riverConditions(rnd, cond, opts, wind);
   const flag = opts.flag && opts.flag !== 'random' ? opts.flag : ['P', 'P', 'I', 'Z', 'U', 'black'][Math.floor(rnd() * 6)];
   const race = { seed, t: -60, course, wind, rnd, kites: opts.kites !== false, current: cond.current, cond, flag, recalls: 0, startSafety: SAFETY[flag], rules: opts.rules === 'protest' ? 'protest' : 'umpire', boats: [], pairs: {}, incidents: [], events: [], frames: [], lastFrameT: -1e9, lastHistT: -1e9, over: false, W: 0, opts };
@@ -266,6 +276,10 @@ function createRace(opts) {
     if (b.pro) { b.skill = 1; b.speedF = 1; }
     b.ai = makeAI(b, race, r); if (b.pro) proTune(b.ai, r); race.boats.push(b);
   }
+  if (course.frontLine && opts.maxis !== false) MAXIS.forEach((nm, i) => {
+    const b = makeBoat(race.boats.length, nm[0], nm[1], false, 0, 0, 0, 0.95);
+    b.maxi = true; b.slot = i; b.speedF = MAXI_SPEED; b.ai = makeAI(b, race, r); race.boats.push(b); parkMaxi(race, b);
+  });
   if (opts.autoPlayer) { const p = race.boats[0]; p.skill = 0.9; p.ai = makeAI(p, race, r); }
   // Start aggression: some fleets are hungry (several boats push the line), and the odd boat is just early.
   // Strict flags (U, black) keep almost everyone honest.
@@ -280,6 +294,13 @@ function createRace(opts) {
   return race;
 }
 
+// Before their gun a big boat waits on her own line, out of the way (and out of the rules).
+function parkMaxi(race, b) {
+  const f = race.course.frontLine, n = MAXIS.length;
+  b.x = f.a + (f.b - f.a) * (b.slot + 0.5) / n; b.y = f.y - 4; b.h = n360(race.wind.base - CH); b.v = 0; b.started = false; b.leg = 0;
+  b.px = b.pbx = b.x; b.py = b.pby = b.y;
+}
+function fleetOf(race) { return race.boats.filter(b => !b.maxi); }
 function event(race, text, kind, ids) { race.events.push({ t: race.t, text, kind: kind || 'info', ids: ids || [] }); }
 // Rule 31: a starting mark before starting, or a mark that begins, bounds or ends the leg she's on.
 // Any other mark is just an obstruction (the pin on the run, the leeward mark on the first beat).
@@ -302,7 +323,7 @@ const SHAPES = {
   triangle: { name: 'Triangle: beat, two reaches, beat', legs: [['beat', 'W'], ['reach', 'X'], ['reach', 'L'], ['beat']] },
   // Special event (Boxing Day Bluewater Special, stage 1): a crowded start between the cliffs, a beat out to a
   // turning mark off the Heads, then a reach to the sea buoy finish. Not in the random rotation.
-  harbour: { name: 'Harbour start: beat to the Heads, reach to sea', legs: [['beat', 'H'], ['reach']], event: true },
+  harbour: { name: 'Harbour start: up the harbour, out through the Heads, turn right for sea', legs: [['reach', 'H'], ['run']], event: true },
   // Stage 2: one long beat down the coast into the southerly, the current offshore against the breeze inshore.
   coast: { name: 'Down the coast: one long beat into the southerly', legs: [['beat']], event: true },
   // Stage 3: a light, patchy beat up a winding river to the finish line.
@@ -314,24 +335,33 @@ function makeCourse(shape) {
     W: M('W', 'windward mark', 0, 230, 1, { beat: true }), L: M('L', 'leeward mark', 0, -45, 1),
     G1: M('G1', 'gate mark (left, looking upwind)', -7, -45, -1, { gate: true }), G2: M('G2', 'gate mark (right, looking upwind)', 7, -45, 1, { gate: true }),
     O: M('O', 'offset mark', -13, 226, 1), X: M('X', 'wing mark', -118, 95, 1),
-    H: M('H', 'Heads mark', 0, 300, 1, { beat: true })
+    H: M('H', 'turning mark', 285, 170, -1)   // off the Heads, left to starboard: out through the Heads, then turn right
   };
   const sh = SHAPES[shape] || SHAPES.WL, c = { shape: shape in SHAPES ? shape : 'WL', shapeName: sh.name,
     cb: { id: 'cb', name: 'committee boat', x: 36, y: 0, r: 2.4 }, pin: { id: 'pin', name: 'pin end mark', x: -36, y: 0, r: 0.8 }, legs: [], marks: [] };
   if (c.shape === 'harbour') {
     c.cb.x = 56; c.pin.x = -56;                                   // a longer line for a big fleet
-    // Cliffs either side, closing in towards the Heads, then open sea. Each shore: [y, x] points; none beyond.
-    c.shores = [{ side: -1, name: 'cliffs', pts: [[-110, -110], [140, -110], [215, -80], [262, -62]] },
-                { side: 1, name: 'cliffs', pts: [[-110, 110], [140, 110], [215, 82], [258, 64]] }];
-    c.finish = { a: { x: -140, y: 282 }, b: { x: -140, y: 322 }, name: 'sea buoy finish' };   // crossed heading west
-    c.bounds = { x0: -160, x1: 125, y0: -70, y1: 335 };
-    c.shores[0].spectators = c.shores[1].spectators = true;
+    // The harbour runs north from the start, then bends right to the Heads, which open to the east. Land is
+    // polygons of [x, y] points. The coast runs south from South Head: out through the Heads, round the turning
+    // mark to starboard, and turn right down the coast to the finish.
+    c.lands = [
+      { name: 'North Head', cliff: true, spectators: true, heads: [{ name: 'North Head', x: 216, y: 206, dx: 4, dy: 16 }],
+        poly: [[-100, -150], [-100, 130], [-78, 168], [-50, 190], [-5, 207], [40, 215], [100, 222], [150, 224], [190, 219], [216, 206], [230, 214], [236, 240], [238, 300], [-300, 300], [-300, -150]] },
+      { name: 'South Head', cliff: true, spectators: true, heads: [{ name: 'South Head', x: 220, y: 130, dx: 6, dy: -16 }],
+        poly: [[100, -150], [100, 60], [118, 82], [140, 95], [165, 106], [190, 117], [220, 130], [234, 118], [240, 60], [244, -40], [246, -150]] },
+      { name: 'Shark Island', island: true, label: { x: 10, y: 95 },
+        poly: [[-4, 88], [4, 83], [16, 84], [24, 92], [23, 102], [14, 108], [2, 107], [-5, 99]] }
+    ];
+    c.frontLine = { y: 52, a: -50, b: 50 };   // the big boats' start line, further up the harbour
+    c.finish = { a: { x: 335, y: 40 }, b: { x: 262, y: 40 }, name: 'finish line' };   // crossed heading south, down the coast
+    c.bounds = { x0: -125, x1: 350, y0: -70, y1: 262 };
+    c.via = [{ leg: 0, x: 112, y: 164 }];   // round the bend, not across the land
   } else if (c.shape === 'coast') {
     c.cb.x = 56; c.pin.x = -56;
-    // The coast on the left, with two headlands; open sea to the right. The finish line is across the course.
-    c.shores = [{ side: -1, name: 'coast', pts: [[-110, -125], [60, -100], [130, -62], [200, -95], [300, -105], [360, -66], [430, -98], [520, -96]] }];
-    c.finish = { a: { x: -70, y: 470 }, b: { x: 140, y: 470 }, name: 'finish line' };   // crossed heading north
-    c.bounds = { x0: -140, x1: 170, y0: -70, y1: 500 };
+    // Heading south down the coast: the coast and two headlands on the right, open sea to the left.
+    c.shores = [{ side: 1, name: 'coast', pts: [[-110, 125], [60, 100], [130, 62], [200, 95], [300, 105], [360, 66], [430, 98], [520, 96]] }];
+    c.finish = { a: { x: -140, y: 470 }, b: { x: 70, y: 470 }, name: 'finish line' };   // crossed heading north (down the coast)
+    c.bounds = { x0: -170, x1: 140, y0: -70, y1: 500 };
   } else if (c.shape === 'river') {
     c.cb.x = 52; c.pin.x = -52;
     // A river winding to the right then back, banks on both sides, the finish line across it.
@@ -350,7 +380,8 @@ function makeCourse(shape) {
   c.legs.forEach((lg, i) => {
     if (lg.finish) return;
     const cen = { x: lg.marks.reduce((s, m) => s + m.x, 0) / lg.marks.length, y: lg.marks.reduce((s, m) => s + m.y, 0) / lg.marks.length };
-    const prev = i === 0 ? ctr : c.legs[i - 1].marks.length ? centre(c.legs[i - 1].marks) : ctr, nx = c.legs[i + 1], next = nx && nx.marks.length ? centre(nx.marks) : nx && nx.finish && c.finish ? centre([c.finish.a, c.finish.b]) : ctr;
+    const vp = (c.via || []).find(v => v.leg === i);
+    const prev = vp ? vp : i === 0 ? ctr : c.legs[i - 1].marks.length ? centre(c.legs[i - 1].marks) : ctr, nx = c.legs[i + 1], next = nx && nx.marks.length ? centre(nx.marks) : nx && nx.finish && c.finish ? centre([c.finish.a, c.finish.b]) : ctr;
     const u1 = unit(cen.x - prev.x, cen.y - prev.y), u2 = unit(cen.x - next.x, cen.y - next.y), o = unit(u1.x + u2.x, u1.y + u2.y);
     lg.out = o; lg.inH = bearing(cen.x - prev.x, cen.y - prev.y); lg.outH = bearing(next.x - cen.x, next.y - cen.y);
   });
@@ -361,7 +392,21 @@ function makeCourse(shape) {
 function centre(ms) { return { x: ms.reduce((s, m) => s + m.x, 0) / ms.length, y: ms.reduce((s, m) => s + m.y, 0) / ms.length }; }
 function unit(x, y) { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; }
 function legOf(race, b) { return b.started && b.leg >= 1 ? race.course.legs[b.leg - 1] || null : null; }
-function legKind(race, b) { const lg = legOf(race, b); return lg ? lg.kind : 'beat'; }
+function legKind(race, b) {   // on the way to a waypoint, what the sailing to it actually is
+  const lg = legOf(race, b); if (!lg) return 'beat';
+  const v = viaOf(race, b); if (!v) return lg.kind;
+  const tw = Math.abs(norm(bearing(v.x - b.x, v.y - b.y) - (b.W != null ? b.W : race.W)));
+  return tw < CH + 8 ? 'beat' : tw > 140 ? 'run' : 'reach';
+}
+// A leg can have a waypoint to sail by first (round a bend in the harbour). Passed once she's within 22 m of it
+// or level with it, looking along the way on to the mark.
+function viaOf(race, b) {
+  const vs = race.course.via; if (!vs || !b.started) return null;
+  const v = vs.find(q => q.leg === b.leg - 1); if (!v) return null;
+  const m = nextMark(race, b) || (race.course.finish ? centre([race.course.finish.a, race.course.finish.b]) : null); if (!m) return null;
+  const u = unit(m.x - v.x, m.y - v.y);
+  return hyp(b, v) < 22 || (b.x - v.x) * u.x + (b.y - v.y) * u.y > 0 ? null : v;
+}
 function nextMark(race, b) {
   const lg = legOf(race, b); if (!lg || lg.finish) return null;
   if (lg.marks.length === 1) return lg.marks[0];
@@ -411,13 +456,13 @@ function baseRow(A, B, ps) {
 const ROOM19 = BEAM * 1.5 + 1.2;    // centre of the outside boat to the shore: space for another boat between
 const SQZ19 = BEAM / 2 + 1.1;        // the inside boat this close to the shore has nowhere left to go
 function obstruct19(race, A, B) {
-  for (const sh of shoresOf(race.course)) {
-    const gA = shoreGap(race, A.x, A.y, sh.side), gB = shoreGap(race, B.x, B.y, sh.side);
+  for (const ld of landsOf(race.course)) {
+    if (!nearBox(ld, A.x, A.y, 3 * L)) continue;
+    const gA = landNear(ld, A.x, A.y).d, gB = landNear(ld, B.x, B.y).d;
     if (!(gA < 3 * L && gB < 3 * L && gA > -1 && gB > -1)) continue;
-    const y0 = (A.y + B.y) / 2, x1 = shoreXAt(sh, y0 - 5), x2 = shoreXAt(sh, y0 + 5); if (x1 == null || x2 == null) continue;
-    const ta = Math.atan2(x2 - x1, 10) * 180 / Math.PI, along = h => { const d = Math.abs(norm(h - ta)); return Math.min(d, 180 - d) < 55; };
+    const ta = landNear(ld, (A.x + B.x) / 2, (A.y + B.y) / 2).tb, along = h => { const d = Math.abs(norm(h - ta)); return Math.min(d, 180 - d) < 55; };
     if (!along(A.h) || !along(B.h)) continue;
-    return gA <= gB ? { sh, I: A, O: B } : { sh, I: B, O: A };
+    return gA <= gB ? { land: ld, I: A, O: B } : { land: ld, I: B, O: A };
   }
   return null;
 }
@@ -448,7 +493,7 @@ function abovePC(r) {
   const k = curRace ? legKind(curRace, r) : 'beat';
   if (k === 'run') return Math.abs(r.twa) < 128;
   if (k === 'beat') return Math.abs(r.twa) < 33;
-  const m = nextMark(curRace, r); if (!m) return false;     // a reach: above the course to the next mark
+  const m = viaOf(curRace, r) || nextMark(curRace, r); if (!m) return false;     // a reach: above the course to the next mark
   return Math.abs(r.twa) < Math.abs(norm(bearing(m.x - r.x, m.y - r.y) - r.W)) - 12;
 }
 // Time windows are in race seconds; a human needs real seconds, so scale their allowance by sim speed.
@@ -721,7 +766,7 @@ function updatePair(race, A, B, ps, dist) {
   if (o19 && !r20Need(race, A) && !r20Need(race, B)) {
     const I = o19.I, O = o19.O;
     if (!ps.r19 || ps.r19.inside !== I.id) {
-      const pushedIn = !prevOv && prevAst === I.id && shoreGap(race, O.x, O.y, o19.sh.side) < ROOM19;
+      const pushedIn = !prevOv && prevAst === I.id && shoreGap(race, O.x, O.y, o19.land) < ROOM19;
       ps.r19 = { inside: I.id, outside: O.id, ent: !pushedIn, t };
     }
   } else ps.r19 = null;
@@ -748,14 +793,14 @@ function rules(race) {
   const bs = race.boats, t = race.t;
   for (const b of bs) {
     const W = nextMark(race, b);
-    if (W && W.beat && !b.finished) {
+    if (W && W.beat && W.sense > 0 && !b.finished) {   // rule 18.3 is for a windward mark left to port
       const d = hyp(b, W);
       if (d < ZONE) { if (!b.zone) b.zone = { stb: b.tack === 'S' && !b.tacking, tacked: false }; }
       else if (d > ZONE + 3) b.zone = null;
     } else b.zone = null;
   }
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
-    const A = bs[i], B = bs[j]; if (A.finished || B.finished) continue;
+    const A = bs[i], B = bs[j]; if (A.finished || B.finished || (A.maxi && !A.started) || (B.maxi && !B.started)) continue;   // a big boat waiting for her gun is out of it
     const ps = pairOf(race, A, B), dist = hyp(A, B);
     if (ps.lock && dist > 2.5 * L) ps.lock = false;
     if (dist > 40) { ps.kc = null; ps.ov = false; ps.astern = null; ps.r17 = null; ps.zonePrev = false; continue; }
@@ -930,11 +975,56 @@ function physics(race, dt) {
       }
     }
   }
-  for (const sh of shoresOf(c)) for (const b of bs) {   // the shore: you can't sail through it, and running aground stops you dead
-    if (b.finished) continue;
-    let worst = 1e9; for (const p of hullPts(b)) { const xs = shoreXAt(sh, p.y); if (xs != null) worst = Math.min(worst, sh.side * (xs - p.x)); }
-    if (worst < 0) { b.x -= sh.side * (-worst + 0.01); b.v *= 1 - 3 * dt; if (t - (b.agroundT || -1e9) > 6) { b.agroundT = t; event(race, `${b.name} ran aground`, 'info', [b.id]); } }
+  for (const ld of landsOf(c)) for (const b of bs) {   // land: you can't sail through it, and running aground stops you dead
+    if (b.finished || !nearBox(ld, b.x, b.y, L)) continue;
+    let worst = null; for (const p of hullPts(b)) { const q = landNear(ld, p.x, p.y); if (q.d < 0 && (!worst || q.d < worst.d)) worst = Object.assign(q, { px: p.x, py: p.y }); }
+    if (worst) {
+      const dx = worst.qx - worst.px, dy = worst.qy - worst.py, l = Math.hypot(dx, dy) || 1, k = (l + 0.01) / l;
+      b.x += dx * k; b.y += dy * k; b.v *= 1 - 3 * dt;
+      if (t - (b.agroundT || -1e9) > 6) { b.agroundT = t; event(race, `${b.name} ran aground`, 'info', [b.id]); }
+    }
   }
+}
+// Land is a list of polygons ([x, y] points). A course can define them directly (c.lands), or have one straight
+// shore (c.shore: { side, x }) or shores as polylines of [y, x] points (c.shores), which become polygons here.
+const FAR = 3000;
+function landsOf(c) {
+  if (c._lands && c._landsFor === c.shore) return c._lands;
+  const out = (c.lands || []).slice();
+  for (const sh of shoresOf(c)) {
+    if (!sh.pts) out.push({ name: 'Shore', straight: true, src: sh, poly: [[sh.x, -FAR], [sh.x, FAR], [sh.x + sh.side * FAR, FAR], [sh.x + sh.side * FAR, -FAR]] });
+    else { const p = sh.pts.map(([y, x]) => [x, y]), a = p[0], z = p[p.length - 1];
+      out.push({ name: sh.name, src: sh, spectators: sh.spectators, bank: sh.bank, heads: sh.head ? [{ name: sh.head, x: z[0], y: z[1] }] : null, edge: p, poly: [...p, [z[0] + sh.side * FAR, z[1]], [a[0] + sh.side * FAR, a[1]]] }); }
+  }
+  for (const ld of out) if (!ld.box) { const xs = ld.poly.map(q => q[0]), ys = ld.poly.map(q => q[1]); ld.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; ld.edge = ld.edge || ld.poly.concat([ld.poly[0]]); }
+  c._lands = out; c._landsFor = c.shore; return out;
+}
+function nearBox(ld, x, y, m) { const b = ld.box; return x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m; }
+// Nearest point of a land's coastline to (x, y): signed distance (negative on land), the point, and the coast's
+// direction there (a bearing).
+function landNear(ld, x, y) {
+  const P = ld.poly, n = P.length; let best = 1e18, qx = 0, qy = 0, tb = 0, inside = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [x1, y1] = P[j], [x2, y2] = P[i];
+    if ((y2 > y) !== (y1 > y) && x < (x1 - x2) * (y - y2) / (y1 - y2) + x2) inside = !inside;
+    const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey || 1, u = clamp(((x - x1) * ex + (y - y1) * ey) / l2, 0, 1), px = x1 + ex * u, py = y1 + ey * u, d2 = (x - px) * (x - px) + (y - py) * (y - py);
+    if (d2 < best) { best = d2; qx = px; qy = py; tb = bearing(ex, ey); }
+  }
+  const d = Math.sqrt(best); return { d: inside ? -d : d, qx, qy, tb };
+}
+// How far along a heading before hitting land (up to max).
+function rayLand(race, x, y, d, max) {
+  let best = max;
+  for (const ld of landsOf(race.course)) {
+    if (!nearBox(ld, x, y, max)) continue;
+    const P = ld.poly, n = P.length;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [x1, y1] = P[j], [x2, y2] = P[i], ex = x2 - x1, ey = y2 - y1, den = d.x * ey - d.y * ex; if (Math.abs(den) < 1e-9) continue;
+      const tt = ((x1 - x) * ey - (y1 - y) * ex) / den, u = ((x1 - x) * d.y - (y1 - y) * d.x) / den;
+      if (tt >= 0 && u >= 0 && u <= 1 && tt < best) best = tt;
+    }
+  }
+  return best;
 }
 // Shores: a course has either one straight shore ({ side, x }) or a list of shores, each a polyline of [y, x]
 // points with water on the -side of it. side -1: the shore is on the left (land at smaller x).
@@ -945,9 +1035,9 @@ function shoreXAt(sh, y) {
   for (let i = 1; i < p.length; i++) if (y <= p[i][0]) { const f = (y - p[i - 1][0]) / ((p[i][0] - p[i - 1][0]) || 1); return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f; }
   return p[p.length - 1][1];
 }
-// Distance from x to the nearest shore at height y (or, for a shore on one side only, to that shore).
-function shoreGap(race, x, y, side) {
-  let g = 1e9; for (const sh of shoresOf(race.course)) { if (side && sh.side !== side) continue; const xs = shoreXAt(sh, y == null ? 0 : y); if (xs != null) g = Math.min(g, sh.side * (xs - x)); }
+// Distance from (x, y) to the nearest land (negative on land), or to one particular land.
+function shoreGap(race, x, y, only) {
+  let g = 1e9; for (const ld of landsOf(race.course)) { if (only && ld !== only) continue; if (!nearBox(ld, x, y, Math.min(g, 60))) continue; g = Math.min(g, landNear(ld, x, y == null ? 0 : y).d); }
   return g;
 }
 // ---------- rule 20: room to tack at an obstruction ----------
@@ -957,7 +1047,7 @@ function shoreGap(race, x, y, side) {
 function r20Need(race, b) {   // close-hauled, heading for the shore, and soon out of water
   if (b.tacking || Math.abs(b.twa) > CH + 6 || !b.started && race.t >= 0) return false;
   const d = dirv(b.h), reach = 5 + Math.max(1, b.v) * 7;
-  return shoresOf(race.course).some(sh => sh.side * d.x > 0.15 && shoreGap(race, b.x, b.y + d.y * reach * 0.5, sh.side) < reach);
+  return rayLand(race, b.x, b.y, d, reach) < reach;
 }
 function r20Blocker(race, b) {
   const newH = b.W - Math.sign(b.twa) * CH;
@@ -1039,7 +1129,7 @@ function inTriangle(race, b) {
 function flagWatch(race) {   // every substep before the gun
   if (race.t < -60 || race.t >= 0) return;
   for (const b of race.boats) {
-    if (b.finished) continue;
+    if (b.finished || b.maxi) continue;
     if (race.flag === 'I' && !b.iflag && maxHullY(b) > 0) { b.iflag = true; event(race, `${b.name} ${b.isPlayer ? 'were' : 'was'} over the line in the last minute (I flag): must round an end`, 'flag', [b.id]); }
     if ((race.flag === 'Z' || race.flag === 'U' || race.flag === 'black') && !b.flagHit && inTriangle(race, b)) {
       b.flagHit = race.flag; event(race, `${b.name} ${b.isPlayer ? 'were' : 'was'} in the triangle in the last minute (${race.flag === 'black' ? 'black' : race.flag} flag): ${race.flag === 'Z' ? '20% scoring penalty' : 'disqualified'}${race.flag === 'U' ? ' unless there\'s a general recall' : ''}`, 'flag', [b.id]);
@@ -1050,6 +1140,7 @@ function generalRecall(race) {
   race.recalls++;
   const was = race.flag, next = { P: 'Z', I: 'Z', Z: 'U', U: 'black', black: 'black' }[was];
   for (const b of race.boats) {
+    if (b.maxi) { parkMaxi(race, b); Object.assign(b, { penalties: [], pen: null, served: 0, markCool: {}, hist: [], kite: false, kiteMove: null }); continue; }
     if (b.flagHit === 'black' && !b.bfd) { b.bfd = true; b.finished = true; b.dsq = true; b.dsqOwn = true; b.flagPen = 'BFD'; b.x = -500 - b.id * 20; b.y = -500; b.v = 0; continue; }
     if (b.flagHit === 'Z') b.zfp = true;           // Z penalty stands even after a general recall
     if (b.bfd) continue;
@@ -1069,12 +1160,18 @@ function generalRecall(race) {
 function gun(race) {
   const c = race.course;
   for (const b of race.boats) {
-    if (b.finished) continue;
+    if (b.finished || b.maxi) continue;
     if (maxHullY(b) > 0 && b.x > c.pin.x - 6 && b.x < c.cb.x + 6) b.ocs = true;
   }
   // Too many over early to identify: general recall (at most twice, then the committee just gets on with it).
-  const n = race.boats.filter(b => !b.finished).length, over = race.boats.filter(b => b.ocs).length;
+  const n = race.boats.filter(b => !b.finished && !b.maxi).length, over = race.boats.filter(b => b.ocs).length;
   if (race.recalls < 2 && over >= Math.max(3, Math.ceil(n * 0.4))) { generalRecall(race); return; }
+  const mx = race.boats.filter(b => b.maxi);
+  for (const b of mx) {   // the big boats go at the same gun, from their own line, already up to speed
+    b.started = true; b.leg = 1; b.startT = race.t; b.roundNet = 0; b.h = n360(b.W - CH); b.v = polarAt(CH, b.tws) * b.speedF;
+    if (b.ai) Object.assign(b.ai, { side: -1, lastTack: race.t });
+  }
+  if (mx.length) event(race, 'The big boats start from the front line, further up the harbour', 'info', mx.map(b => b.id));
   for (const b of race.boats) {
     if (b.ocs) { b.returning = true; event(race, `Individual recall (X flag): ${b.name} OCS — ${b.iflag ? 'round an end' : 'return below the line'}`, 'flag', [b.id]); }
     if (b.iflag && !b.ocs) { b.returning = true; b.ocs = true; }
@@ -1306,14 +1403,16 @@ function strategicHeading(race, b) {
   if (ai.rwLeg !== b.leg) { ai.rw = 0; ai.rwLeg = b.leg; }
   const lg = legOf(race, b);
   if (lg && !lg.finish && lg.marks.length > 1) chooseGate(race, b, lg);
-  const nm = nextMark(race, b);
+  const nm = nextMark(race, b), vp = viaOf(race, b);
+  if (vp) { if (vp.y - b.y > 25) upwindStrategy(race, b, lead(b, vp)); return steer(b, vp, W, false); }
   if (lg && lg.kind === 'beat' && nm && nm.beat) {
-    const m = nm;
+    // sg +1: mark left to port (lay it on starboard, bear away round it to the left); -1: the mirror image
+    const m = nm, sg = m.sense < 0 ? -1 : 1, sideV = h => { const v = stbv(h); return { x: v.x * sg, y: v.y * sg }; };
     if (hyp(b, m) < 26) {
-      const hs = trackH(race, b, W - CH), d = dirv(hs), sv = stbv(hs);
+      const hs = trackH(race, b, W - sg * CH), d = dirv(hs), sv = sideV(hs);
       const ro = ai.pro ? 3.1 : 3.2 + (1 - b.skill) * 1.4, bo = ro + 1.9;
       const A = { x: m.x + sv.x * ro, y: m.y + sv.y * ro }, Q = { x: A.x - d.x * 8 + sv.x, y: A.y - d.y * 8 + sv.y };
-      const Bp = { x: m.x + dirv(W - 55).x * bo, y: m.y + dirv(W - 55).y * bo };
+      const Bp = { x: m.x + dirv(W - sg * 55).x * bo, y: m.y + dirv(W - sg * 55).y * bo };
       const off = (b.x - A.x) * sv.x + (b.y - A.y) * sv.y, along = (b.x - A.x) * d.x + (b.y - A.y) * d.y;
       if (ai.rw === 0 && off >= 0 && along < 0) ai.rw = 1;
       if (ai.rw === 1 && off < -3 && along < -4) ai.rw = 0;
@@ -1326,21 +1425,21 @@ function strategicHeading(race, b) {
       // Lay the mark on starboard: stay on port until just past the starboard layline (by this sailor's own margin),
       // tack when the water is clear, then sail to just outside the mark and bear away around it.
       // (The layline is where the starboard track over the ground, current included, passes the mark.)
-      const hs = trackH(race, b, W - CH), d = dirv(hs), sv = stbv(hs);
+      const hs = trackH(race, b, W - sg * CH), d = dirv(hs), sv = sideV(hs);
       const ro = ai.pro ? 3.1 : 3.2 + (1 - b.skill) * 1.4, bo = ro + 1.9;
       const A = { x: m.x + sv.x * ro, y: m.y + sv.y * ro };
-      const Bp = { x: m.x + dirv(W - 60).x * bo, y: m.y + dirv(W - 60).y * bo };
+      const Bp = { x: m.x + dirv(W - sg * 60).x * bo, y: m.y + dirv(W - sg * 60).y * bo };
       const off = (b.x - A.x) * sv.x + (b.y - A.y) * sv.y, along = (b.x - A.x) * d.x + (b.y - A.y) * d.y;
       if (race.t - ai.lastTack < 4 && ai.side != null) return W + ai.side * CH;   // finish the tack we started
       const canTack = t => race.t - ai.lastTack > 4 && sideClear(b, t, W);
-      if (b.twa > 0) {                                                   // port tack
-        if (off < ai.os && along < -2) return W + CH;                    // not yet on the layline
-        if (canTack(-1)) { ai.lastTack = race.t; ai.side = -1; return W - CH; }
-        return W + CH;
+      if (b.twa * sg > 0) {                                              // on the tack away from the layline
+        if (off < ai.os && along < -2) return W + sg * CH;               // not yet on the layline
+        if (canTack(-sg)) { ai.lastTack = race.t; ai.side = -sg; return W - sg * CH; }
+        return W + sg * CH;
       }
-      if (off < -1.0 && canTack(1)) { ai.lastTack = race.t; ai.side = 1; return W + CH; } // can't fetch: go back out
-      if (off < -1.0) return hyp(b, m) < 9 ? W - CH - 25 : W - CH;          // stuck below it near the mark: bear off to pass astern
-      ai.side = -1; return steer(b, A, W, 'W');
+      if (off < -1.0 && canTack(sg)) { ai.lastTack = race.t; ai.side = sg; return W + sg * CH; } // can't fetch: go back out
+      if (off < -1.0) return hyp(b, m) < 9 ? W - sg * (CH + 25) : W - sg * CH;   // stuck below it near the mark: bear off to pass astern
+      ai.side = -sg; return steer(b, A, W, 'W');
     }
     upwindStrategy(race, b, lead(b, m)); return steer(b, m, W, false);
   }
@@ -1381,8 +1480,10 @@ function strategicHeading(race, b) {
     downwindStrategy(race, b, lead(b, m)); return steer(b, m, W, false);
   }
   if (lg && lg.finish && c.finish) {   // a separate finish line: sail through the middle of it
-    const f = c.finish, ex = f.b.x - f.a.x, ey = f.b.y - f.a.y, l = Math.hypot(ex, ey), u = clamp(((b.x - f.a.x) * ex + (b.y - f.a.y) * ey) / (l * l), 0.25, 0.75);
-    const P = { x: f.a.x + ex * u - ey / l * 8, y: f.a.y + ey * u + ex / l * 8 };   // 8 m past it
+    const f = c.finish, ex = f.b.x - f.a.x, ey = f.b.y - f.a.y, l = Math.hypot(ex, ey), u = clamp(((b.x - f.a.x) * ex + (b.y - f.a.y) * ey) / (l * l), 0.3, 0.7);
+    // Past the line without crossing it (round an end)? Come back to the course side of it first.
+    const past = ex * (b.y - f.a.y) - ey * (b.x - f.a.x) >= 0;
+    const P = past ? { x: f.a.x + ex * 0.5 + ey / l * 10, y: f.a.y + ey * 0.5 - ex / l * 10 } : { x: f.a.x + ex * u - ey / l * 8, y: f.a.y + ey * u + ex / l * 8 };   // 8 m past it
     if (lg.kind === 'beat') upwindStrategy(race, b, lead(b, P));
     return steer(b, P, W, false);
   }
@@ -1463,7 +1564,7 @@ function avoid(race, b, hD) {
         if (m < min) min = m;
       }
       let mm = 1e9; const dd = dirv(hh), cc = currentAt(race, t, b.x, b.y);   // marks don't drift; she does
-      if (shoresOf(race.course).length) for (let s2 = 0; s2 <= 3; s2 += 0.5) mm = Math.min(mm, shoreGap(race, b.x + (dd.x * vc + cc.x) * s2, b.y + (dd.y * vc + cc.y) * s2) - L / 2 - 0.4);
+      if (landsOf(race.course).length) for (let s2 = 0; s2 <= 3; s2 += 0.5) mm = Math.min(mm, shoreGap(race, b.x + (dd.x * vc + cc.x) * s2, b.y + (dd.y * vc + cc.y) * s2) - L / 2 - 0.4);
       for (const m of mk) for (let s2 = 0; s2 <= 3; s2 += 0.25) {
         const x = b.x + (dd.x * vc + cc.x) * s2, y = b.y + (dd.y * vc + cc.y) * s2, cp = capsule(x, y, hh), g = pointSeg(m.x, m.y, cp[0], cp[1], cp[2], cp[3]).d - R - m.r; if (g < mm) mm = g;
       }
@@ -1507,12 +1608,14 @@ function aiUpdate(race, b, dt) {
   ai.next = t + ai.interval;
   b.ease = 0;
   const cc = race.course, nearMk = [...cc.marks, cc.pin, cc.cb].find(m => hyp(m, b) < m.r + 5);
-  const crowd = nearMk || race.boats.some(o => o !== b && !o.finished && hyp(o, b) < 9);
+  const lands = landsOf(cc), nearLand = lands.length ? lands.map(ld => landNear(ld, b.x, b.y)).find(q => q.d < L * 1.2) : null;
+  const crowd = nearMk || nearLand || race.boats.some(o => o !== b && !o.finished && hyp(o, b) < 9);
   if (b.v > 0.5 || !crowd) ai.slowSince = t; else if (ai.slowSince == null) ai.slowSince = t;
   if (t - ai.slowSince > 4.5 && !(t < 0 && -t > 3 && bowPt(b).y > -3)) {
     let nb = null, nd = 1e9; for (const o of race.boats) { if (o === b || o.finished) continue; const d = hyp(o, b); if (d < nd) { nd = d; nb = o; } }
     let side = norm(b.h - W) < 0 ? -1 : 1;
     if (nearMk) { const away = norm(bearing(b.x - nearMk.x, b.y - nearMk.y) - W); side = away < 0 ? -1 : 1; }
+    else if (nearLand) { const away = norm(bearing(b.x - nearLand.qx, b.y - nearLand.qy) - W); side = away < 0 ? -1 : 1; }
     else if (nb && nd < 12) { const rel = norm(bearing(nb.x - b.x, nb.y - b.y) - W); side = rel > 0 ? -1 : 1; }
     ai.unstickUntil = t + 3.5; ai.unstickH = W + side * 105; ai.slowSince = t + 3.5;
   }
@@ -1524,7 +1627,7 @@ function aiUpdate(race, b, dt) {
     if (blk) hailRoomToTack(race, b, blk);
     else if (turnOK(b, newH, b.W, 2.2, 5) && t - ai.lastTack > 2) { ai.side = -Math.sign(b.twa) || 1; ai.lastTack = t; }
   }
-  if (b.started && Math.abs(b.twa) > 100 && t - (ai.lastGybe || -1e9) > 3 && shoresOf(race.course).some(sh => sh.side * dirv(b.h).x > 0.1 && shoreGap(race, b.x, b.y, sh.side) < 10 + b.v * 5)) {
+  if (b.started && Math.abs(b.twa) > 100 && t - (ai.lastGybe || -1e9) > 3 && rayLand(race, b.x, b.y, dirv(b.h), 10 + b.v * 5) < 10 + b.v * 5) {
     ai.dside = -Math.sign(b.twa) || 1; ai.lastGybe = t;                 // running at the shore: gybe away
   }
   const nmk = nextMark(race, b);
@@ -1553,8 +1656,9 @@ function substep(race, dt) {
   const W = windAt(race, t); race.W = W;
   updatePuffs(race, dt);
   for (const b of race.boats) { const f = windField(race, t, b.x, b.y); b.W = f.dir; b.tws = f.tws; }
-  for (const b of race.boats) if (b.ai) aiUpdate(race, b, dt);
-  for (const b of race.boats) moveBoat(race, b, dt, b.W);
+  const parked = b => b.maxi && !b.started;
+  for (const b of race.boats) if (b.ai && !parked(b)) aiUpdate(race, b, dt);
+  for (const b of race.boats) if (parked(b)) { b.h = n360(b.W - CH); b.twa = norm(b.h - b.W); b.v = 0; } else moveBoat(race, b, dt, b.W);
   physics(race, dt);
   if (t < 0) flagWatch(race);
   if (prevT < 0 && t >= 0) { gun(race); if (race.t < 0) return; }
@@ -1571,7 +1675,7 @@ function substep(race, dt) {
   r20Tick(race);
   if (race.rules === 'protest') hearings(race);
   if (!race.over) {
-    const first = race.boats.reduce((m, b) => b.finished && b.finishT < m ? b.finishT : m, 1e9);
+    const first = race.boats.reduce((m, b) => b.finished && !b.maxi && b.finishT < m ? b.finishT : m, 1e9);
     const lim = race.course.event ? Math.max(600, Math.min(first + 300, 1000)) : Math.max(540, Math.min(first + 240, 900));   // light-air event stages run long
     if (race.boats.every(b => b.finished) || t > lim) {
       for (const b of race.boats) if (!b.finished) b.dnf = true;
@@ -1587,19 +1691,19 @@ function progressScore(race, b) {
   if (b.finished) return 1e7 - b.finishT;
   if (!b.started) return -hyp(b, { x: b.x, y: 0 });
   const lgp = legOf(race, b), m = nextMark(race, b) || (lgp && lgp.finish && race.course.finish ? centre([race.course.finish.a, race.course.finish.b]) : { x: 0, y: 0 });
-  return b.leg * 1e4 - hyp(b, m);
+  const v = viaOf(race, b); return b.leg * 1e4 - (v ? hyp(b, v) + hyp(v, m) : hyp(b, m));
 }
 // Final scoring: finishing order, with Z-flag boats pushed back 20% of the fleet (rule 30.2).
 function scores(race) {
-  const n = race.boats.length, zp = Math.max(1, Math.round(0.2 * n));
-  const fin = race.boats.filter(b => b.finished && !b.dsq).sort((a, b) => a.finishT - b.finishT);
+  const fl = fleetOf(race), n = fl.length, zp = Math.max(1, Math.round(0.2 * n));
+  const fin = fl.filter(b => b.finished && !b.dsq).sort((a, b) => a.finishT - b.finishT);
   const sc = fin.map((b, i) => ({ b, pts: Math.min(n + 1, i + 1 + (b.zfp ? zp : 0)), code: b.zfp ? 'ZFP' : '' }));
   sc.sort((x, y) => x.pts - y.pts || x.b.finishT - y.b.finishT);
-  for (const b of race.boats) if (!fin.includes(b)) sc.push({ b, pts: n + 1, code: b.flagPen || (b.dsq ? 'DSQ' : b.finished ? '' : 'DNF') });
+  for (const b of fl) if (!fin.includes(b)) sc.push({ b, pts: n + 1, code: b.flagPen || (b.dsq ? 'DSQ' : b.finished ? '' : 'DNF') });
   return sc;
 }
-function standings(race) {
-  return race.boats.slice().sort((a, b) => {
+function standings(race, all) {
+  return (all ? race.boats.slice() : fleetOf(race)).sort((a, b) => {
     const fa = a.finished && !a.dsq, fb = b.finished && !b.dsq;
     if (a.finished && b.finished) { if (a.dsq !== b.dsq) return a.dsq ? 1 : -1; return a.finishT - b.finishT; }
     return progressScore(race, b) - progressScore(race, a) || (fb - fa);
@@ -1613,7 +1717,7 @@ function rowHint(race, me, o) {
 const api = {
   L, BEAM, ZONE, CH, DN, KN, POLAR, TITLES,
   clamp, norm, n360, dirv, stbv, bearing, polar, hyp,
-  createRace, step, windAt, playerProtest, acceptPenalty, openHailAgainst, hearings, ACCEPT_WINDOW, _int: { updatePair: (...a) => updatePair(...a), pairOf: (...a) => pairOf(...a), determineFault: (...a) => determineFault(...a), baseRow: (...a) => baseRow(...a) }, completePenalty, hailRoomToTack, replyRoomToTack, r20Need, r20Blocker, shoreGap, shoresOf, shoreXAt, crossedFinish, kiteToggle, kiteF, DNK, currentAt, legOf, legKind, SHAPES, scores, FLAG_TXT, inTriangle, hailOption, playerHail, reverseVerdict, _avoidFoulWarranted: avoidFoulWarranted, windField, polarAt, bowY: b => bowPt(b).y, startPenalty, tackOrGybe, standings, rowHint, nextMark, hullDist, baseRow, clearAstern
+  createRace, step, windAt, fleetOf, MAXIS, playerProtest, acceptPenalty, openHailAgainst, hearings, ACCEPT_WINDOW, _int: { updatePair: (...a) => updatePair(...a), pairOf: (...a) => pairOf(...a), determineFault: (...a) => determineFault(...a), baseRow: (...a) => baseRow(...a) }, completePenalty, hailRoomToTack, replyRoomToTack, r20Need, r20Blocker, viaOf, shoreGap, shoresOf, shoreXAt, landsOf, landNear, rayLand, crossedFinish, kiteToggle, kiteF, DNK, currentAt, legOf, legKind, SHAPES, scores, FLAG_TXT, inTriangle, hailOption, playerHail, reverseVerdict, _avoidFoulWarranted: avoidFoulWarranted, windField, polarAt, bowY: b => bowPt(b).y, startPenalty, tackOrGybe, standings, rowHint, nextMark, hullDist, baseRow, clearAstern
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SIM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
