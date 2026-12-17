@@ -308,6 +308,9 @@ function hear(src, inc, opt) {
   if (rule0 === '22') return decide(K, '22', `${N(K)} broke rule 22 (keeping clear while ${k.pen ? 'taking a penalty' : k.backing ? 'backing a sail' : 'returning to start'}).`);
   const mrf = mrFacts(src, a, b, tc, inc), mrOn = mrf && !mrf.none;
   if (inc.rule === '20' && ids.includes(inc.fault)) { F(inc.t, inc.text, { key: 'r20' }); return decide(inc.fault, '20', inc.text, []); }
+  // Rule 19 at the shore: the engine saw who was inside, who pushed in and how much space was left; follow its call.
+  if (inc.rule === '19.2(b)' && ids.includes(inc.fault)) { F(inc.t, inc.text, { key: 'r19' }); return decide(inc.fault, '19.2(b)', inc.text, [inc.other]); }
+  if (inc.rule === '19.2(c)' && ids.includes(inc.fault)) { F(inc.t, inc.text, { key: 'r19' }); return decide(inc.fault, '19.2(c)', inc.text, []); }
   if (inc.rule === '18.3' && ids.includes(inc.fault)) { F(inc.t, inc.text, { key: 'zone' }); return decide(inc.fault, '18.3', inc.text, [inc.other]); }
   if (mrf && mrf.none === 'htw') F(mrf.at, `${N(mrf.E)} passed head to wind at ${fmt(mrf.at)}, which ended her mark-room (rule 18.2(c)).`, { key: 'zone' });
   if (mrf && mrf.none === 'tacks' && (inc.rule === '18.2')) F(tc, `Mark-room doesn't apply here: at the windward mark it isn't owed between boats on opposite tacks or while one is tacking (rule 18.1).`, { key: 'zone' });
