@@ -157,6 +157,7 @@ function drawShore(st) {
     }
     const lab = sh.spectators ? 'Cliffs · spectator fleet' : sh.bank ? 'Riverbank' : 'Coast';
     for (let i = 1; i < p.length; i += 2) { const [lx, ly] = w2s((p[i][1] + p[i - 1][1]) / 2 + sh.side * 24, (p[i][0] + p[i - 1][0]) / 2); label(lab, lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10); }
+    if (sh.head) { const tip = p[p.length - 1], [hx, hy] = w2s(tip[1] + sh.side * 16, tip[0] - 6); label(sh.head, hx, hy, '#fff6dc', 'rgba(0,0,0,.45)', 12); }
   }
 }
 function drawCourse(st) {
@@ -826,7 +827,7 @@ function setRaceUi(on) { $('hud').hidden = !on; $('controls').hidden = !on; $('t
 // Special events: their own course and fleet, your other settings. 'Race again' keeps you in the event.
 const EVENTS = {
   harbour: { course: 'harbour', bots: 11, stage: 1, name: 'The harbour start', title: 'Bluewater Special · Stage 1: the harbour start',
-    brief: 'Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20). Round the Heads mark to port, then reach to the sea buoy.' },
+    brief: 'Out through the Heads, round the turning mark to starboard, then turn right for the sea buoy. Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20).' },
   coast: { course: 'coast', bots: 11, stage: 2, name: 'Down the coast', title: 'Bluewater Special · Stage 2: down the coast',
     brief: 'One long beat into the southerly. The current runs with you offshore; the breeze is better under the coast. Pick your side, and mind the headlands.' },
   river: { course: 'river', bots: 11, stage: 3, name: 'The river finish', title: 'Bluewater Special · Stage 3: the river finish',
