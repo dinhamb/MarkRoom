@@ -833,6 +833,7 @@ function startRace() {
   horn(); lastCount = 60;
 }
 function toMenu() {
+  currentEvent = null;   // the menu's Start race is a normal race; the event has its own button
   mode = 'menu'; paused = false; race = null; setRaceUi(false);
   ['help', 'pauseMenu', 'results', 'drills', 'drillCard'].forEach(id => $(id).hidden = true); $('protest').hidden = true; $('toasts').innerHTML = '';
   $('menu').hidden = false; newDemo();
@@ -889,8 +890,7 @@ act('bPause', () => pause(true));
 act('bResume', () => pause(false));
 act('bZin', () => cam.zm = S.clamp(cam.zm * 1.35, 0.3, 3.5));
 act('bZout', () => cam.zm = S.clamp(cam.zm / 1.35, 0.3, 3.5));
-act('bStart', () => { currentEvent = null; startRace(); });
-act('bEvent', () => startEvent('harbour'));
+act('bStart', startRace);
 act('bRestart', () => { track('race_restart'); startRace(); }); act('bAgain', () => { track('race_restart'); startRace(); });
 act('bMenu1', toMenu); act('bMenu2', toMenu); act('bDrills', showDrills); act('bDback', () => { $('drills').hidden = true; toMenu(); });
 act('bHelp', () => { $('help').hidden = false; }); act('bHelp2', () => { $('help').hidden = false; });
@@ -1001,6 +1001,7 @@ function openLinkedDrill(hash) {
 newDemo();
 openLinkedDrill(window.location.hash);
 requestAnimationFrame(loop);
+act('bEvent', () => startEvent('harbour'));
 // Deep link: /play/#event=harbour starts the special event straight away.
 { const m = /^#event=([a-z]+)$/.exec(window.location.hash); if (m && Object.hasOwn(EVENTS, m[1])) startEvent(m[1]); }
 window.__overlap = { get race() { return race; }, setRace(r) { race = r; }, restart() { startRace(); }, results() { showResults(); }, startRace, startEvent, openProtest, settings, cam, get mode() { return mode; } };
