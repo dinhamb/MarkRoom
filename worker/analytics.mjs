@@ -6,7 +6,8 @@ const fields=Object.fromEntries([...basic.map(e=>[e,[]]),['guide_view',['page']]
 const enums={course:['WL','gate','offset','offsetgate','triangle'],difficulty:['easy','normal','hard','pro'],rules:['protest','umpire'],drill:['portlay','barge','inside','leebow','shore','luff'],page:pages,source:['markroom','direct_unknown','google','bing','duckduckgo','reddit','facebook','instagram','youtube','external_other']};
 export function validate(p){
  if(!p||typeof p!=='object'||Array.isArray(p)||!Object.hasOwn(fields,p.event)||typeof p.consent!=='boolean')return false;
- const required=['event','consent',...fields[p.event]];
+ const optionalSource=['home_view','game_open'].includes(p.event)&&Object.hasOwn(p,'source');
+ const required=['event','consent',...fields[p.event],...(optionalSource?['source']:[])];
  if(Object.keys(p).length!==required.length||required.some(k=>!Object.hasOwn(p,k)))return false;
  for(const [k,v] of Object.entries(enums))if(k in p&&!v.includes(p[k]))return false;
  if(p.event==='guide_view'&&p.page==='/')return false;
@@ -35,10 +36,11 @@ async function ingest(req,env){
  const day=new Date().toISOString().slice(0,10);
  try{
   const summary=env.ANALYTICS_DB.prepare('INSERT INTO daily_statistics(day,event,page,course,difficulty,fleet,rules,drill,outcome,n,duration_total) VALUES(?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(day,event,page,course,difficulty,fleet,rules,drill,outcome) DO UPDATE SET n=n+1,duration_total=duration_total+excluded.duration_total').bind(day,p.event,p.page??'',p.course??'',p.difficulty??'',p.fleet??0,p.rules??'',p.drill??'',p.outcome??'',p.duration??0);
-  if(p.event==='outback_open'){
+  if(p.event==='outback_open'||(['home_view','game_open'].includes(p.event)&&Object.hasOwn(p,'source'))){
+   const game={outback_open:'outback-enquiries',home_view:'markroom-home',game_open:'markroom'}[p.event];
    // Atomic daily page-open and broad referrer-source totals. No raw hostname,
    // referer URL, player name or browser/session identifier is persisted.
-   const source=env.ANALYTICS_DB.prepare("INSERT INTO daily_referrers(day,game,source,n) VALUES(?,'outback-enquiries',?,1) ON CONFLICT(day,game,source) DO UPDATE SET n=n+1").bind(day,p.source);
+   const source=env.ANALYTICS_DB.prepare("INSERT INTO daily_referrers(day,game,source,n) VALUES(?,?,?,1) ON CONFLICT(day,game,source) DO UPDATE SET n=n+1").bind(day,game,p.source);
    await env.ANALYTICS_DB.batch([summary,source]);
   }else await summary.run();
   return empty(204);
