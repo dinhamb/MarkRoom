@@ -86,6 +86,8 @@ h3{margin:16px 0 6px;font-size:14px;color:var(--acc);text-transform:uppercase;le
 .sw{width:46px;height:28px;border-radius:14px;background:#33485a;position:relative;flex:none;transition:.15s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
 .sw.on{background:var(--grn)}.sw.on::after{left:21px}
+.evcard{display:block;width:100%;text-align:left;margin:12px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid #ffd23f66;background:linear-gradient(135deg,rgba(255,210,63,.16),rgba(62,99,221,.18));color:inherit}
+.evcard b{display:block;font-size:17px;margin:2px 0 4px}.evcard span{display:block;font-size:13px;line-height:1.35;color:#cfe0ea}.evcard .evk{font-size:12px;color:#ffd23f}
 .btn{display:block;width:100%;height:50px;border-radius:14px;font-weight:700;font-size:16px;margin-top:10px;background:var(--panel2);border:1px solid var(--line)}
 .btn.pri{background:var(--acc);color:#14212b;border:0}
 .row{display:flex;gap:8px}.row .btn{flex:1}
@@ -156,6 +158,7 @@ td.n{width:30px;font-weight:800}
   <div class="card">
     <h1><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="10" fill="#FFFFFF"/><g transform="translate(2 12) scale(.1)"><defs><clipPath id="mr-menu-m"><path d="M0 0H100L200 100 300 0H370L255 115 330 190 250 270 270 290V400H0Z"/></clipPath><clipPath id="mr-menu-r"><path d="M370 0H455C532 0 584 58 584 134C584 197 548 241 493 261L600 400H380L250 270 330 190 255 115Z"/></clipPath></defs><g clip-path="url(#mr-menu-m)"><path fill="#123E75" d="M0 0H400V400H0Z"/><path fill="none" stroke="#FFFFFF" stroke-width="76" d="M0 0L400 400M0 400L400 0"/></g><g clip-path="url(#mr-menu-r)"><path fill="#DA202C" d="M0 0H600V400H0Z"/><path fill="#FFC928" d="M365 0H435V400H365ZM265 130H600V200H265Z"/></g></g></svg>MarkRoom</h1>
     <div class="tag">Free sailing racing simulator · learn the rules by racing</div>
+    <button class="evcard" id="bEvent"><span class="evk">Special event</span><b>Boxing Day Bluewater Special</b><span>Stage 1: the harbour start. Twelve boats between the cliffs, a beat out to the Heads, then a reach to the sea buoy.</span></button>
     <div class="lbl">Rules</div>
     <div class="seg" id="segRules"><button data-v="protest">Protests</button><button data-v="umpire">Umpired</button></div>
     <div class="lbl">Course</div>
@@ -196,6 +199,7 @@ td.n{width:30px;font-weight:800}
     <p><b>Starting.</b> Over the line at the gun means OCS: dip back below the line before starting. Don't sail round the ends.</p>
     <p><b>Wind.</b> Darker patches are puffs: more pressure and a slightly different direction, drifting down the course. Shifts travel down the course too, so what you see upwind is coming your way.</p>
     <p><b>Tactics.</b> Tack on headers, sail toward pressure, stay out of the dirty air behind other boats, and use the line bias shown before the start.</p>
+    <p><b>Boxing Day Bluewater Special.</b> A special event inspired by the big offshore race out of Sydney Harbour on Boxing Day. Stage 1 is the harbour start: a fleet of twelve, a long line, and cliffs on both sides with the spectator fleet under them. Beat out to the Heads mark and round it to port, then reach to the finish at the sea buoy. Tide runs strongest mid-harbour. Pinned against the cliffs by a boat to windward? Hail for room to tack (rule 20).</p>
     <p><b>Bots.</b> Each bot has its own favourite side of the course and its own margin on the layline, and picks its own spot on the start line, so the fleet spreads out. Hard and Pro bots read the puffs and shifts coming down the course. Pro bots also cover, lee-bow, and never misjudge a protest. Easier bots start worse, react to shifts later, and sometimes get a protest call wrong.</p>
     <h3>Rules in the engine</h3>
     <p><span class="rn">10</span>Opposite tacks: port keeps clear of starboard.</p>

@@ -131,12 +131,32 @@ function buoy(m, col, txt) {
   if (txt) label(txt, sx, sy - r - 10, '#ffe7b0', 'rgba(0,0,0,.35)', 11);
 }
 function drawShore(st) {
-  const sh = st.race.course.shore; if (!sh) return;
-  const far = sh.x + sh.side * 2000, [ax] = w2s(sh.x, 0), [bx] = w2s(far, 0);
-  ctx.fillStyle = '#3d5a3a'; ctx.fillRect(Math.min(ax, bx), 0, Math.abs(bx - ax), VH);
-  const [sx] = w2s(sh.x + sh.side * 2.5, 0); ctx.fillStyle = '#c9b27c'; ctx.fillRect(Math.min(ax, sx), 0, Math.abs(sx - ax), VH);   // beach
-  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, 0); ctx.lineTo(ax, VH); ctx.stroke();
-  for (let y = Math.floor((cam.y - VH / cam.z) / 40) * 40; y < cam.y + VH / cam.z; y += 40) { const [lx, ly] = w2s(sh.x + sh.side * 14, y); label('Shore', lx, ly, '#e8f0d8', 'rgba(0,0,0,.25)', 10); }
+  const c = st.race.course;
+  if (c.shore && !c.shores) {
+    const sh = c.shore, far = sh.x + sh.side * 2000, [ax] = w2s(sh.x, 0), [bx] = w2s(far, 0);
+    ctx.fillStyle = '#3d5a3a'; ctx.fillRect(Math.min(ax, bx), 0, Math.abs(bx - ax), VH);
+    const [sx] = w2s(sh.x + sh.side * 2.5, 0); ctx.fillStyle = '#c9b27c'; ctx.fillRect(Math.min(ax, sx), 0, Math.abs(sx - ax), VH);   // beach
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, 0); ctx.lineTo(ax, VH); ctx.stroke();
+    for (let y = Math.floor((cam.y - VH / cam.z) / 40) * 40; y < cam.y + VH / cam.z; y += 40) { const [lx, ly] = w2s(sh.x + sh.side * 14, y); label('Shore', lx, ly, '#e8f0d8', 'rgba(0,0,0,.25)', 10); }
+    return;
+  }
+  // Cliffs: sandstone face, bush on top, and the spectator fleet anchored off the rocks
+  for (const sh of c.shores || []) {
+    const p = sh.pts, poly = (off, far) => { ctx.beginPath(); p.forEach(([y, x], i) => { const [sx, sy] = w2s(x + sh.side * off, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      for (let i = p.length - 1; i >= 0; i--) { const [sx, sy] = w2s(p[i][1] + sh.side * far, p[i][0]); ctx.lineTo(sx, sy); } ctx.closePath(); };
+    ctx.fillStyle = '#c99a62'; poly(0, 9); ctx.fill();          // sandstone
+    ctx.fillStyle = '#3f5a37'; poly(6, 2000); ctx.fill();       // bush
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); p.forEach(([y, x], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke();
+    for (let y = p[0][0] + 12; y < p[p.length - 1][0] - 6; y += 22) {      // spectator boats, nosed in under the cliffs
+      const xs = S.shoreXAt(sh, y); if (xs == null) continue; const k = Math.sin(y * 12.9898) * 43758.5453, f = k - Math.floor(k);
+      if (Math.abs(y - cam.y) > VH / cam.z) continue;
+      const x = xs + sh.side * (11 + f * 6), yy = y + (f - 0.5) * 8, [sx, sy] = w2s(x, yy), z = cam.z;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate((f - 0.5) * 1.2 + (sh.side < 0 ? 0.3 : -0.3));
+      ctx.fillStyle = ['#f4f1ea', '#e8e3d8', '#d9e4ee'][Math.floor(f * 3)]; ctx.fillRect(-1.3 * z, -3 * z, 2.6 * z, 6 * z);
+      ctx.fillStyle = 'rgba(30,40,50,.5)'; ctx.fillRect(-0.9 * z, -1 * z, 1.8 * z, 1.6 * z); ctx.restore();
+    }
+    const mid = p[Math.floor(p.length / 2)], [lx, ly] = w2s(mid[1] + sh.side * 24, mid[0]); label('Cliffs · spectator fleet', lx, ly, '#f3ead8', 'rgba(0,0,0,.3)', 10);
+  }
 }
 function drawCourse(st) {
   const c = st.race.course, W = st.W, Z = S.ZONE;
@@ -148,6 +168,10 @@ function drawCourse(st) {
   }
   ctx.setLineDash([8, 7]); ctx.lineWidth = 2; ctx.strokeStyle = st.t < 0 ? 'rgba(255,190,90,.8)' : 'rgba(255,255,255,.55)';
   line(c.pin.x, c.pin.y, c.cb.x, c.cb.y); ctx.setLineDash([]);
+  if (c.finish) {   // a separate finish line, with a buoy at each end
+    const f = c.finish; ctx.setLineDash([4, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(160,230,255,.7)'; line(f.a.x, f.a.y, f.b.x, f.b.y); ctx.setLineDash([]);
+    buoy({ x: f.a.x, y: f.a.y, r: 0.8 }, '#8fe3ff'); buoy({ x: f.b.x, y: f.b.y, r: 0.8 }, '#8fe3ff', 'Finish');
+  }
   // committee boat
   const d = S.dirv(W), s = S.stbv(W), [cx, cy] = w2s(c.cb.x, c.cb.y);
   const pts = [[0, 3.4], [1.3, 1.2], [1.3, -3.2], [-1.3, -3.2], [-1.3, 1.2]].map(([r, f]) => w2s(c.cb.x + d.x * f + s.x * r, c.cb.y + d.y * f + s.y * r));
@@ -176,7 +200,7 @@ function drawLaylines(st) {
   } else if (!lg.finish && lg.kind === 'run') for (const m of lg.marks) {
     ctx.strokeStyle = 'rgba(120,255,190,.4)'; rayLine(m.x, m.y, W + (180 - DN), 320);
     ctx.strokeStyle = 'rgba(255,140,140,.4)'; rayLine(m.x, m.y, W - (180 - DN), 320);
-  } else if (lg.finish) {
+  } else if (lg.finish && !c.finish) {
     ctx.strokeStyle = 'rgba(120,255,190,.35)'; rayLine(c.cb.x, c.cb.y, W + 180 - CH, 140); rayLine(c.pin.x, c.pin.y, W + 180 - CH, 140);
     ctx.strokeStyle = 'rgba(255,140,140,.35)'; rayLine(c.pin.x, c.pin.y, W + 180 + CH, 140); rayLine(c.cb.x, c.cb.y, W + 180 + CH, 140);
   }
@@ -262,12 +286,16 @@ function drawFlashes(st) {
 }
 function drawMinimap(st) {
   const w = 56, h = 96, x0 = VW - w - 12, y0 = (mode === 'replay' ? $('ptop').offsetHeight + 4 : $('topbtns').offsetTop + $('topbtns').offsetHeight + 10);
-  const X = x => x0 + (x + 90) / 180 * w, Y = y => y0 + (255 - y) / 330 * h;
+  const bb = st.race.course.bounds || { x0: -90, x1: 90, y0: -75, y1: 255 }, sc = Math.min(w / (bb.x1 - bb.x0), h / (bb.y1 - bb.y0)), cx0 = x0 + (w - (bb.x1 - bb.x0) * sc) / 2;
+  const X = x => cx0 + (x - bb.x0) * sc, Y = y => y0 + (bb.y1 - y) * sc;
   ctx.fillStyle = 'rgba(4,14,22,.55)'; roundRect(x0, y0, w, h, 10); ctx.fill();
   const c = st.race.course;
   ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(c.pin.x), Y(0)); ctx.lineTo(X(c.cb.x), Y(0)); ctx.stroke();
   ctx.fillStyle = '#ffb020'; for (const m of c.marks) { ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), 2.5, 0, 7); ctx.fill(); }
-  if (c.shore) { const xs = Math.max(x0, Math.min(x0 + w, X(c.shore.x))); ctx.fillStyle = 'rgba(80,120,70,.8)'; c.shore.side < 0 ? ctx.fillRect(x0, y0 + 4, xs - x0, h - 8) : ctx.fillRect(xs, y0 + 4, x0 + w - xs, h - 8); }
+  if (c.shore && !c.shores) { const xs = Math.max(x0, Math.min(x0 + w, X(c.shore.x))); ctx.fillStyle = 'rgba(80,120,70,.8)'; c.shore.side < 0 ? ctx.fillRect(x0, y0 + 4, xs - x0, h - 8) : ctx.fillRect(xs, y0 + 4, x0 + w - xs, h - 8); }
+  for (const sh of c.shores || []) { ctx.fillStyle = 'rgba(110,130,80,.85)'; ctx.beginPath(); sh.pts.forEach(([y, x], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+    const edge = sh.side < 0 ? x0 : x0 + w; ctx.lineTo(edge, Y(sh.pts[sh.pts.length - 1][0])); ctx.lineTo(edge, Y(sh.pts[0][0])); ctx.closePath(); ctx.fill(); }
+  if (c.finish) { ctx.strokeStyle = 'rgba(160,230,255,.8)'; ctx.beginPath(); ctx.moveTo(X(c.finish.a.x), Y(c.finish.a.y)); ctx.lineTo(X(c.finish.b.x), Y(c.finish.b.y)); ctx.stroke(); }
   for (const b of st.boats) { ctx.fillStyle = b.color; ctx.globalAlpha = b.fin && !b.isPlayer ? 0.4 : 1; ctx.beginPath(); ctx.arc(X(b.x), Y(b.y), b.isPlayer ? 3.2 : 2.2, 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
   const wd = S.dirv(st.W + 180), cx = x0 + w / 2, cy = y0 + h + 16;
@@ -778,9 +806,16 @@ function closeProtest() {
 
 // ---------- flow ----------
 function setRaceUi(on) { $('hud').hidden = !on; $('controls').hidden = !on; $('topbtns').hidden = !on; if (!on) $('penBanner').hidden = true; }
+// Special events: their own course and fleet, your other settings. 'Race again' keeps you in the event.
+const EVENTS = { harbour: { course: 'harbour', bots: 11, title: 'Boxing Day Bluewater Special · Harbour start',
+  brief: 'Cliffs both sides: hail for room to tack if a boat pins you against them (rule 20). Round the Heads mark to port, then reach to the sea buoy.' } };
+let currentEvent = null;
+function startEvent(id) { currentEvent = EVENTS[id] ? id : null; startRace(); }
 function startRace() {
   try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; }
-  race = S.createRace({ bots: settings.bots, difficulty: settings.difficulty, rules: settings.rules, flag: settings.flag, course: settings.course, kites: settings.kites !== 'off' });
+  const ev = EVENTS[currentEvent];
+  race = S.createRace({ bots: ev ? ev.bots : settings.bots, difficulty: settings.difficulty, rules: settings.rules, flag: settings.flag, course: ev ? ev.course : settings.course, kites: settings.kites !== 'off' });
+  race.event = currentEvent;
   if (window.JURY) race.judge = JURY.hear;
   const aid=newAttempt(); analyticsRace=aid?{id:aid,race,started:performance.now(),data:raceData(race),completed:false}:null; if(aid)track('race_start',{...analyticsRace.data,attempt:aid});
   mode = 'race'; paused = false; evIdx = 0; finishSeenAt = null; resultsShown = false; flashes.length = 0; steerIn = 0;
@@ -792,12 +827,13 @@ function startRace() {
   const first = x => (x || '').split(/(?<=\.)\s/)[0], clause = x => (x || '').split(/ \(|, |\. /)[0].replace(/\.$/, '') + '.';
   const brief = [firstRace ? 'Hold ◀ ▶ to steer. Be just behind the line, at speed, at 0:00.' : '', race.cond ? first(race.cond.tip) : '', race.cond ? clause(race.cond.ctip) : '',
     race.flag !== 'P' ? first(S.FLAG_TXT[race.flag].replace(/^[A-Za-z]+ flag: /, '')).replace(/^./, c => c.toUpperCase()) : '',
-    race.course.shore ? `Shore on the ${race.course.shore.side < 0 ? 'left' : 'right'} (rule 20).` : ''].filter(Boolean).join(' ');
-  toast(`<b>${esc(race.course.shapeName)}${race.flag !== 'P' ? ` · ${race.flag === 'black' ? 'black' : race.flag} flag` : ''}</b>${esc(brief)}`, race.flag === 'P' ? '' : 'bad', firstRace ? 12000 : 8000);
+    ev ? ev.brief : race.course.shore ? `Shore on the ${race.course.shore.side < 0 ? 'left' : 'right'} (rule 20).` : ''].filter(Boolean).join(' ');
+  toast(`<b>${esc(ev ? ev.title : race.course.shapeName)}${race.flag !== 'P' ? ` · ${race.flag === 'black' ? 'black' : race.flag} flag` : ''}</b>${esc(brief)}`, race.flag === 'P' ? '' : 'bad', firstRace ? 12000 : 8000);
   $('condTxt').textContent = race.cond ? `${race.course.shapeName}. ${race.cond.tip} ${race.cond.ctip}` : '';
   horn(); lastCount = 60;
 }
 function toMenu() {
+  currentEvent = null;   // the menu's Start race is a normal race; the event has its own button
   mode = 'menu'; paused = false; race = null; setRaceUi(false);
   ['help', 'pauseMenu', 'results', 'drills', 'drillCard'].forEach(id => $(id).hidden = true); $('protest').hidden = true; $('toasts').innerHTML = '';
   $('menu').hidden = false; newDemo();
@@ -844,7 +880,7 @@ const act = (id, fn) => $(id).addEventListener('click', e => { e.preventDefault(
 const meB = () => race && race.boats[0];
 function snapAngle(a) { const me = meB(); if (!me || (me.pen && me.pen.auto) || paused) return; if (a === S.DN && me.kite) a = S.DNK; const s = me.twa < 0 ? -1 : 1; me.ctl.man = null; me.ctl.mode = 'twa'; me.ctl.twa = s * a; }
 act('bTack', () => { const me = meB(); if (me && !paused) S.tackOrGybe(race, me); });
-function reachTwa(r, me) { const m = S.nextMark(r, me); if (!m) return null; const t = S.norm(S.bearing(m.x - me.x, m.y - me.y) - me.W); return Math.abs(t) < S.CH ? null : Math.max(-S.DN, Math.min(S.DN, t)); }
+function reachTwa(r, me) { const f = r.course.finish, lg = S.legOf(r, me), m = S.nextMark(r, me) || (f && lg && lg.finish ? { x: (f.a.x + f.b.x) / 2 - 6, y: (f.a.y + f.b.y) / 2 } : null); if (!m) return null; const t = S.norm(S.bearing(m.x - me.x, m.y - me.y) - me.W); return Math.abs(t) < S.CH ? null : Math.max(-S.DN, Math.min(S.DN, t)); }
 act('bAuto', () => { const me = meB(); if (!me) return;
   if (me.started && S.legKind(race, me) === 'reach') { const t = reachTwa(race, me); if (t != null && !(me.pen && me.pen.auto) && !paused) { me.ctl.man = null; me.ctl.mode = 'twa'; me.ctl.twa = t; } }
   else snapAngle(legUp(race, me) ? S.CH : S.DN);
@@ -965,5 +1001,8 @@ function openLinkedDrill(hash) {
 newDemo();
 openLinkedDrill(window.location.hash);
 requestAnimationFrame(loop);
-window.__overlap = { get race() { return race; }, setRace(r) { race = r; }, restart() { startRace(); }, results() { showResults(); }, startRace, openProtest, settings, cam, get mode() { return mode; } };
+act('bEvent', () => startEvent('harbour'));
+// Deep link: /play/#event=harbour starts the special event straight away.
+{ const m = /^#event=([a-z]+)$/.exec(window.location.hash); if (m && Object.hasOwn(EVENTS, m[1])) startEvent(m[1]); }
+window.__overlap = { get race() { return race; }, setRace(r) { race = r; }, restart() { startRace(); }, results() { showResults(); }, startRace, startEvent, openProtest, settings, cam, get mode() { return mode; } };
 })();
