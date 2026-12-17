@@ -74,12 +74,16 @@ function reaction(src, id, t, t1) {
 }
 // Could boat K, acting from time ts, have kept clear of R? Tries turning either way by up to 70°, with and
 // without slowing, at the rate boats turn in the sim. R either sails as recorded or holds her course from ts.
-function roomTest(src, K, R, tA, ts, t1, rHold, obst) {
-  const fr = src.frames, iA = idxAt(fr, tA), i0 = idxAt(fr, ts), k0 = stAt(fr, i0, K), rA = stAt(fr, iA, R), rd = dirv(rA.h);
-  const cR = curAt(src, tA, rA.x, rA.y), cK = curAt(src, ts, k0.x, k0.y);
+// kHold: while she is reacting, K holds the course and speed she had when right of way changed, instead of
+// sailing on as recorded. (A turn of her own towards R in that time isn't something R failed to give room for.)
+function roomTest(src, K, R, tA, ts, t1, rHold, obst, kHold) {
+  const fr = src.frames, iA = idxAt(fr, tA), i0 = idxAt(fr, ts), kA = stAt(fr, iA, K), rA = stAt(fr, iA, R), rd = dirv(rA.h), kd = dirv(kA.h);
+  const cR = curAt(src, tA, rA.x, rA.y), cKA = curAt(src, tA, kA.x, kA.y);
+  const kAt = (i, t) => kHold ? { x: kA.x + (kd.x * kA.v + cKA.x) * (t - kA.t), y: kA.y + (kd.y * kA.v + cKA.y) * (t - kA.t), h: kA.h, v: kA.v, t } : stAt(fr, i, K);
+  const k0 = kAt(i0, fr[i0].t), cK = curAt(src, ts, k0.x, k0.y);
   const rAt = (i, t) => rHold ? { x: rA.x + (rd.x * rA.v + cR.x) * (t - rA.t), y: rA.y + (rd.y * rA.v + cR.y) * (t - rA.t), h: rA.h } : stAt(fr, i, R);
-  let pre = 1e9;   // while she is still reacting she sails on as recorded
-  for (let i = iA; i < i0; i++) { const kk = stAt(fr, i, K), r = rAt(i, fr[i].t); pre = Math.min(pre, hullDist(kk.x, kk.y, kk.h, r.x, r.y, r.h).d); }
+  let pre = 1e9;   // while she is still reacting she sails on as recorded (or as she was, with kHold)
+  for (let i = iA; i < i0; i++) { const kk = kAt(i, fr[i].t), r = rAt(i, fr[i].t); pre = Math.min(pre, hullDist(kk.x, kk.y, kk.h, r.x, r.y, r.h).d); }
   if (ts >= t1 - 0.3) return { clear: pre, off: 0, slow: 0, path: [], from: ts, late: true };
   let best = { clear: -1e9 };
   for (let off = -70; off <= 70; off += 10) for (const slow of [0, 1]) {
@@ -376,6 +380,10 @@ function hear(src, inc, opt) {
       // doesn't count as room, and a turn towards the other boat counts against her.
       let rt = roomTest(src, K, R, acqT, ts, tc + 2, false);
       if (maxTurn(src, R, acqT, tc + 0.5) > 12) { const h2 = roomTest(src, K, R, acqT, ts, tc + 2, true); if (h2.clear < rt.clear) rt = h2; }
+      // And if he turned while he was still reacting, test from his course as it was: room is judged on what he
+      // could have done, and a turn of his own towards her doesn't show she didn't give it.
+      let kTurned = false;
+      if (maxTurn(src, K, acqT, Math.min(ts, tc)) > 12) { const k2 = roomTest(src, K, R, acqT, ts, tc + 2, maxTurn(src, R, acqT, tc + 0.5) > 12, null, true); if (k2.clear > rt.clear) { rt = k2; kTurned = true; } }
       if (!rt.late && ts < tc - 0.1 && rt.clear >= ROOM + 0.3) rt = reroom(K, R, acqT, ts, tc + 2, rt, false);
       F(rx ? rx.t : acqT, rx ? `${N(K)} ${rx.how} ${f1(rx.t - acqT)} s after right of way changed.` : `${N(K)} didn't change course or slow before the boats met.`, { key: 'react' });
       const allow = `Allowing ${f1(react(K))} s to react`;
@@ -389,7 +397,7 @@ function hear(src, inc, opt) {
           { key: 'room', overlay: { kind: 'path', id: K, path: rt.path, t: ts } });
         return decide(R, '15', `${N(R)} broke rule 15: ${she(R)} acquired right of way and didn't give ${N(K)} room to keep clear. ${N(K)} ${you(K) ? 'are' : 'is'} exonerated (rule 43.1(c)).`, [K]);
       }
-      F(ts, `${allow}, ${N(K)} could have kept clear by ${tw(K === a ? after.A : after.B, rt.off)}${rt.slow ? ' and slowing' : ''}, passing ${f1(rt.clear)} m off. ${N(R)} gave room.`,
+      F(ts, `${kTurned ? `${N(K)} changed course within ${f1(react(K))} s, too soon to be a response to the change, and that turn closed the gap. ` + (rt.off === 0 && !rt.slow ? `Had ${she(K)} held ${her(K)} course, ${she(K)}'d have passed ${f1(rt.clear)} m off` : `Had ${she(K)} held ${her(K)} course and then, a${allow.slice(1)}, ${tw(K === a ? after.A : after.B, rt.off)}${rt.slow ? ' and slowed' : ''}, ${she(K)}'d have passed ${f1(rt.clear)} m off`) : `${allow}, ${N(K)} could have kept clear by ${tw(K === a ? after.A : after.B, rt.off)}${rt.slow ? ' and slowing' : ''}, passing ${f1(rt.clear)} m off`}. ${N(R)} gave room.`,
         { key: 'room', overlay: { kind: 'path', id: K, path: rt.path, t: ts }, dispute: you(K) ? { label: "I didn't have time", t: ts, overlay: { kind: 'path', id: K, path: rt.path, t: ts },
           text: `The dotted track is that manoeuvre, starting ${f1(react(K))} s after right of way changed (allowance scaled for ${src.timeScale || 1}× sim speed). It clears by ${f1(rt.clear)} m, more than the ${ROOM + 0.3} m the jury needs to call it room. ${rx ? `You ${rx.how} after ${f1(rx.t - acqT)} s` : "You didn't respond"}${rx && rx.t - acqT > react(K) + 0.3 ? ', later than a prompt response' : ''}. The finding stands.` } : null });
     }

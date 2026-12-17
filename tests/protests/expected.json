@@ -55,6 +55,10 @@
     "fault": "Blue",
     "rule": "16.1"
   },
+  "ad04601f.json": {
+    "fault": "Teal",
+    "rule": "11"
+  },
   "appeal-course-21.json": {
     "fault": "You",
     "rule": "10",
