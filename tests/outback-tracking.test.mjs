@@ -41,3 +41,8 @@ test('Outback referrer classification is coarse and never transmits a raw URL',(
   assert.match(analytics,/track\('outback_open',\{source:outbackSource\(\)\}\)/);
   assert.doesNotMatch(code,/localStorage|sessionStorage|document\.cookie/);
 });
+
+test('homepage and sailing opens send only coarse source',()=>{
+ assert.match(analytics,/track\('home_view',\{source:outbackSource\(\)\}\)/);
+ assert.match(analytics,/track\('game_open',\{source:outbackSource\(\)\}\)/);
+});
