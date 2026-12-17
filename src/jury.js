@@ -238,7 +238,7 @@ function hear(src, inc, opt) {
 
   // --- finding 1: right of way at the time ---
   let f1t;
-  if (rule0 === '22') f1t = `${N(K)} ${was(K)} ${k.pen ? 'taking a penalty' : k.backing ? 'moving astern by backing a sail' : 'returning to start'}, so had to keep clear of ${N(R)} (rule 22).`;
+  if (rule0 === '21') f1t = `${N(K)} ${was(K)} ${k.pen ? 'taking a penalty' : k.backing ? 'moving astern by backing a sail' : 'returning to start'}, so had to keep clear of ${N(R)} (rule ${k.pen ? '21.2' : k.backing ? '21.3' : '21.1'}).`;
   else if (rule0 === '13') f1t = `${N(K)} had passed head to wind and ${was(K)} still tacking (${deg(k.twa)} off the wind; close-hauled is about ${CH}°), so had to keep clear (rule 13).`;
   else if (rule0 === '10') f1t = `${N(K)} ${you(K) ? 'were' : 'was'} on port and ${N(R)} on starboard, so ${N(K)} had to keep clear (rule 10).`;
   else {
@@ -254,7 +254,7 @@ function hear(src, inc, opt) {
       return { label: 'I had finished tacking', t: pre.t, text: closeCall
         ? `${N(K)} ${was(K)} ${deg(k.twa)} off the wind, within a few degrees of close-hauled. That's a close call; a boat claiming to have completed a tack has to show it, so the jury finds ${she(K)} ${was(K)} still tacking.`
         : `${N(K)} ${was(K)} only ${deg(k.twa)} off the wind. Rule 13 lasts until close-hauled (about ${CH}°), so ${she(K)} ${was(K)} still tacking. The finding stands.` }; }
-    if (rule0 === '22') return null;
+    if (rule0 === '21') return null;
     const cc = Math.abs(g1) < CLOSE_M;
     return { label: rule0 === '11' ? "We weren't overlapped" : 'We were overlapped', t: pre.t, overlay: { kind: 'transom', of: rule0 === '12' ? R : K, t: pre.t },
       text: cc ? `It was within ${f1(Math.abs(g1))} m of the line abeam the other boat's stern. Too close to be sure, so the jury keeps the state that existed before (no overlap obtained or broken without clear evidence): the finding stands.`
@@ -309,7 +309,7 @@ function hear(src, inc, opt) {
   }
 
   // --- exceptions, in the order a jury takes them ---
-  if (rule0 === '22') return decide(K, '22', `${N(K)} broke rule 22 (keeping clear while ${k.pen ? 'taking a penalty' : k.backing ? 'backing a sail' : 'returning to start'}).`);
+  if (rule0 === '21') return decide(K, '21', `${N(K)} broke rule ${k.pen ? '21.2' : k.backing ? '21.3' : '21.1'} (keeping clear while ${k.pen ? 'taking a penalty' : k.backing ? 'backing a sail' : 'returning to start'}).`);
   const mrf = mrFacts(src, a, b, tc, inc), mrOn = mrf && !mrf.none;
   if (inc.rule === '20' && ids.includes(inc.fault)) { F(inc.t, inc.text, { key: 'r20' }); return decide(inc.fault, '20', inc.text, []); }
   // Rule 19 at the shore: the engine saw who was inside, who pushed in and how much space was left; follow its call.
