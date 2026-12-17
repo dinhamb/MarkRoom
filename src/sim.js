@@ -415,7 +415,7 @@ function nextMark(race, b) {
 }
 
 // ---------- texts ----------
-const TITLES = { '10': 'Port / starboard', '11': 'Windward / leeward', '12': 'Clear astern', '13': 'While tacking', '15': 'Acquiring right of way', '16.1': 'Changing course', '17': 'Proper course', '18.2': 'Mark-room', '18.3': 'Tacking in the zone', '22': 'Penalty, returning or backing', '31': 'Touching a mark', '20': 'Room to tack at an obstruction', '19.2(b)': 'Room at an obstruction', '19.2(c)': 'Pushing in at an obstruction' };
+const TITLES = { '10': 'Port / starboard', '11': 'Windward / leeward', '12': 'Clear astern', '13': 'While tacking', '15': 'Acquiring right of way', '16.1': 'Changing course', '17': 'Proper course', '18.2': 'Mark-room', '18.3': 'Tacking in the zone', '21': 'Penalty, returning or backing', '31': 'Touching a mark', '20': 'Room to tack at an obstruction', '19.2(b)': 'Room at an obstruction', '19.2(c)': 'Pushing in at an obstruction' };
 const TX = {
   '10': (k, r) => `${k.name} (port) failed to keep clear of ${r.name} (starboard). Rule 10: on opposite tacks, the port-tack boat keeps clear.`,
   '11': (k, r) => `${k.name} (windward) failed to keep clear of ${r.name} (leeward). Rule 11: on the same tack and overlapped, the windward boat keeps clear.`,
@@ -430,14 +430,14 @@ const TX = {
   '19.2(b)': (o, i) => `${o.name} didn't give ${i.name} room between her and the shore. Rule 19.2(b): passing an obstruction overlapped, the outside boat gives the inside boat room, even if she has right of way. ${i.name} ${i.isPlayer ? 'are' : 'is'} exonerated (rule 43.1(c)).`,
   '19.2(c)': (i, o) => `${i.name} pushed in between ${o.name} and the shore from clear astern when there wasn't room to pass between them. Rule 19.2(c): she isn't entitled to room and must keep clear; rules 10 and 11 don't apply.`,
   '18.3': (x, y) => `${x.name} tacked inside the zone and fouled ${y.name}, who had been on starboard since entering it. Rule 18.3.`,
-  '22': (k, r) => `${k.name} failed to keep clear of ${r.name} while ${k.pen ? 'taking a penalty' : k.backing ? 'moving astern by backing a sail' : 'returning to start'}. Rule 22: such boats keep clear of boats that are not.`,
+  '21': (k, r) => `${k.name} failed to keep clear of ${r.name} while ${k.pen ? 'taking a penalty' : k.backing ? 'moving astern by backing a sail' : 'returning to start'}. Rule ${k.pen ? '21.2' : k.backing ? '21.3' : '21.1'}: such boats keep clear of boats that are not.`,
   '31': (b, m) => `${b.name} touched the ${m.name}. Rule 31: one-turn penalty (one tack and one gybe).`
 };
 
 // ---------- rules ----------
 function baseRow(A, B, ps) {
   const aS = !!(A.pen || A.returning || A.backing), bS = !!(B.pen || B.returning || B.backing);
-  if (aS !== bS) return aS ? { kc: A, row: B, rule: '22' } : { kc: B, row: A, rule: '22' };
+  if (aS !== bS) return aS ? { kc: A, row: B, rule: '21' } : { kc: B, row: A, rule: '21' };
   if (A.tacking !== B.tacking) return A.tacking ? { kc: A, row: B, rule: '13' } : { kc: B, row: A, rule: '13' };
   if (A.tacking && B.tacking) {
     // Both subject to rule 13: the one on the other's port side, or astern, keeps clear. Decided once, when the
@@ -504,7 +504,7 @@ function determineFault(race, A, B, forAI) {
   const ps = pairOf(race, A, B), t = race.t;
   const base = baseRow(A, B, ps), k = base.kc, r = base.row;
   const res = (fault, rule, text, extra) => Object.assign({ fault, other: fault === A ? B : A, rule, text }, extra || {});
-  if (base.rule === '22') return res(k, '22', TX['22'](k, r));
+  if (base.rule === '21') return res(k, '21', TX['21'](k, r));
   if (ps.r20 && ps.r20.reply === 'youtack' && t - ps.r20.replyT < 10) {
     const H = ps.r20.hailer === A.id ? A : B, D = H === A ? B : A;
     if (H.tacking || t - H.tackChangeT < 4) return res(D, '20', TX['20'](D, H));
@@ -1547,7 +1547,7 @@ function avoid(race, b, hD) {
   const pre = t < 0, across = !mk.length && !b.tacking && Math.abs(norm(hD - b.h)) > 30 && Math.sign(norm(hD - W)) !== Math.sign(b.twa);
   const giveRoom = across || Math.abs(norm(hD - b.h)) > 10 ? kcOf.concat(rowOf.filter(o => !(o.pen && !o.isPlayer))) : kcOf;
   const need = ai.clr + (pre && !mk.length ? 0.6 : 0) + (across ? 0.4 : 0), hz = pre ? 5 : 4;
-  // A bot doing her turns can't keep clear of anyone: she broke rule 22, but rule 14 says avoid her if you can.
+  // A bot doing her turns can't keep clear of anyone: she broke rule 21.2, but rule 14 says avoid her if you can.
   const penB = rowOf.filter(o => o.pen && !o.isPlayer && hyp(o, b) < 15);
   const nearShore = shoreGap(race, b.x, b.y) < 20;
   if (giveRoom.length || mk.length || penB.length || nearShore) {

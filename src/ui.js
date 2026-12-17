@@ -432,7 +432,7 @@ function updateHud() {
   if (hailed) { const left = Math.max(0, Math.ceil((S.ACCEPT_WINDOW * (r.timeScale || 1) - (r.t - hailed.hailT)) / (r.timeScale || 1)));
     pb.hidden = false; pb.textContent = `${r.boats[hailed.protestor].name} protests you (rule ${hailed.rule}). Tap PENALTY within ${left}s to take your turns, or defend it at the hearing.`; }
   else if (owed && !me.finished) { const p = me.penalties[0]; pb.hidden = false; pb.textContent = `You owe a ${p.turns === 2 ? 'two-turns' : 'one-turn'} penalty (rule ${p.rule}). Get clear, then tap PENALTY, or tack and gybe yourself, turning the same way.`; }
-  else if (me.pen) { const q = me.pen; pb.hidden = false; pb.textContent = `Penalty: tacks ${q.tacks}/${q.turns}, gybes ${q.gybes}/${q.turns}${q.auto ? '' : ' (steering by hand — keep turning the same way)'}. Keep clear of others (rule 22).`; }
+  else if (me.pen) { const q = me.pen; pb.hidden = false; pb.textContent = `Penalty: tacks ${q.tacks}/${q.turns}, gybes ${q.gybes}/${q.turns}${q.auto ? '' : ' (steering by hand — keep turning the same way)'}. Keep clear of others (rule 21.2).`; }
   else pb.hidden = true;
   document.body.classList.toggle('pen', !pb.hidden);
   $('bTack').textContent = Math.abs(me.twa) < 90 ? 'TACK' : 'GYBE';
