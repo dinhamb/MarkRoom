@@ -370,7 +370,7 @@ function nextMark(race, b) {
 }
 
 // ---------- texts ----------
-const TITLES = { '10': 'Port / starboard', '11': 'Windward / leeward', '12': 'Clear astern', '13': 'While tacking', '15': 'Acquiring right of way', '16.1': 'Changing course', '17': 'Proper course', '18.2': 'Mark-room', '18.3': 'Tacking in the zone', '22': 'Penalty, returning or backing', '31': 'Touching a mark', '20': 'Room to tack at an obstruction' };
+const TITLES = { '10': 'Port / starboard', '11': 'Windward / leeward', '12': 'Clear astern', '13': 'While tacking', '15': 'Acquiring right of way', '16.1': 'Changing course', '17': 'Proper course', '18.2': 'Mark-room', '18.3': 'Tacking in the zone', '22': 'Penalty, returning or backing', '31': 'Touching a mark', '20': 'Room to tack at an obstruction', '19.2(b)': 'Room at an obstruction', '19.2(c)': 'Pushing in at an obstruction' };
 const TX = {
   '10': (k, r) => `${k.name} (port) failed to keep clear of ${r.name} (starboard). Rule 10: on opposite tacks, the port-tack boat keeps clear.`,
   '11': (k, r) => `${k.name} (windward) failed to keep clear of ${r.name} (leeward). Rule 11: on the same tack and overlapped, the windward boat keeps clear.`,
@@ -382,6 +382,8 @@ const TX = {
   '17': (r, k) => `${r.name} became overlapped to leeward from clear astern within two lengths, then sailed above proper course and fouled ${k.name}. Rule 17.`,
   '18.2': (o, e, why) => `${o.name} failed to give ${e.name} mark-room. Rule 18.2: when the first boat reached the zone, ${e.name} ${e.isPlayer ? 'were' : 'was'} ${why === 'overlap' ? 'overlapped on the inside' : 'clear ahead'}, so the other boat must give room to sail to and round the mark.`,
   '20': (d, h) => `${d.name} answered ${h.name}'s hail for room to tack with "You tack", so had to give her room to tack and keep clear. Rule 20.2(c).`,
+  '19.2(b)': (o, i) => `${o.name} didn't give ${i.name} room between her and the shore. Rule 19.2(b): passing an obstruction overlapped, the outside boat gives the inside boat room, even if she has right of way. ${i.name} ${i.isPlayer ? 'are' : 'is'} exonerated (rule 43.1(c)).`,
+  '19.2(c)': (i, o) => `${i.name} pushed in between ${o.name} and the shore from clear astern when there wasn't room to pass between them. Rule 19.2(c): she isn't entitled to room and must keep clear; rules 10 and 11 don't apply.`,
   '18.3': (x, y) => `${x.name} tacked inside the zone and fouled ${y.name}, who had been on starboard since entering it. Rule 18.3.`,
   '22': (k, r) => `${k.name} failed to keep clear of ${r.name} while ${k.pen ? 'taking a penalty' : k.backing ? 'moving astern by backing a sail' : 'returning to start'}. Rule 22: such boats keep clear of boats that are not.`,
   '31': (b, m) => `${b.name} touched the ${m.name}. Rule 31: one-turn penalty (one tack and one gybe).`
@@ -403,6 +405,21 @@ function baseRow(A, B, ps) {
   const aAst = clearAstern(A, B), bAst = clearAstern(B, A);
   if (!aAst && !bAst) { const w = windwardOf(A, B) ? A : B; return { kc: w, row: w === A ? B : A, rule: '11' }; }
   const k = aAst ? A : B; return { kc: k, row: k === A ? B : A, rule: '12' };
+}
+// Rule 19: are these two boats passing a shore side by side? Both within three lengths of the same shore and
+// sailing along it (within 55° of its line), not at it. Returns the shore and which boat is on the inside.
+const ROOM19 = BEAM * 1.5 + 1.2;    // centre of the outside boat to the shore: space for another boat between
+const SQZ19 = BEAM / 2 + 1.1;        // the inside boat this close to the shore has nowhere left to go
+function obstruct19(race, A, B) {
+  for (const sh of shoresOf(race.course)) {
+    const gA = shoreGap(race, A.x, A.y, sh.side), gB = shoreGap(race, B.x, B.y, sh.side);
+    if (!(gA < 3 * L && gB < 3 * L && gA > -1 && gB > -1)) continue;
+    const y0 = (A.y + B.y) / 2, x1 = shoreXAt(sh, y0 - 5), x2 = shoreXAt(sh, y0 + 5); if (x1 == null || x2 == null) continue;
+    const ta = Math.atan2(x2 - x1, 10) * 180 / Math.PI, along = h => { const d = Math.abs(norm(h - ta)); return Math.min(d, 180 - d) < 55; };
+    if (!along(A.h) || !along(B.h)) continue;
+    return gA <= gB ? { sh, I: A, O: B } : { sh, I: B, O: A };
+  }
+  return null;
 }
 function pairOf(race, A, B) {
   const key = A.id < B.id ? A.id + '-' + B.id : B.id + '-' + A.id;
@@ -446,6 +463,11 @@ function determineFault(race, A, B, forAI) {
   if (ps.r20 && ps.r20.reply === 'youtack' && t - ps.r20.replyT < 10) {
     const H = ps.r20.hailer === A.id ? A : B, D = H === A ? B : A;
     if (H.tacking || t - H.tackChangeT < 4) return res(D, '20', TX['20'](D, H));
+  }
+  if (ps.r19 && !forAI) {   // rule 19 at a continuing obstruction (the shore); rule 18 doesn't apply there
+    const I = ps.r19.inside === A.id ? A : B, O = I === A ? B : A;
+    if (!ps.r19.ent) return res(I, '19.2(c)', TX['19.2(c)'](I, O));
+    if (k === I && shoreGap(race, I.x, I.y) < SQZ19) return res(O, '19.2(b)', TX['19.2(b)'](O, I), { exon: I.id });
   }
   for (const [X, Y] of [[A, B], [B, A]]) {
     if (X.zone && X.zone.tacked && Y.zone && Y.zone.stb && X.tack === 'S' && Y.tack === 'S' && !X.tacking) return res(X, '18.3', TX['18.3'](X, Y));
@@ -510,6 +532,10 @@ function hailOption(race, me) {
       const sc = hyp(o, me); if (!best || sc < best.sc) best = { kind: 'room', o, sc, label: 'Room!' };
       continue;
     }
+    if (ps.r19 && ps.r19.ent && ps.r19.inside === me.id && hyp(o, me) < 10 && shoreGap(race, me.x, me.y) < 2 * L) {
+      const sc = hyp(o, me); if (!best || sc < best.sc) best = { kind: 'room19', o, sc, label: 'Room!' };
+      continue;
+    }
     const row = baseRow(me, o, ps); if (row.kc !== o || !(row.rule === '10' || row.rule === '11')) continue;
     const m = predictMin(me, me.h, me.v, o, 6, 0.25); if (m > 1.2) continue;
     const sc = hyp(o, me) * 0.5 + m; if (!best || sc < best.sc) best = { kind: row.rule === '10' ? 'starboard' : 'up', o, sc, label: row.rule === '10' ? 'Starboard!' : 'Up! Up!' };
@@ -523,7 +549,8 @@ function playerHail(race, me, opt) {
   (race.hails = race.hails || []).push({ t, from: me.id, to: o.id, kind: opt.kind, text: opt.label });
   let reply = null, heard = true;
   if (o.ai) {
-    if (opt.kind === 'room') {
+    if (opt.kind === 'room19') reply = race.rnd() < judgement(o) ? `${o.name}: "Room, OK."` : (heard = false, `${o.name}: "You pushed in, no room!"`);
+    else if (opt.kind === 'room') {
       // Most bots accept the call; some disagree and leave you to argue it in the protest room.
       if (race.rnd() > judgement(o) + 0.12) { heard = false; reply = `${o.name}: "No room, you weren't overlapped in time!"`; }
       else reply = `${o.name}: "Room, OK."`;
@@ -686,7 +713,18 @@ function updatePair(race, A, B, ps, dist) {
     if (!windwardOf(was, oth)) ps.r17 = was.id;
   }
   if (!same || !ov) ps.r17 = null;
+  const prevOv = ps.ov, prevAst = ps.astern;
   ps.ov = ov; ps.astern = aAst ? A.id : bAst ? B.id : null;
+  // Rule 19: overlapped boats passing a shore. The inside boat is owed room between the outside boat and the shore,
+  // unless she pushed in from clear astern when there wasn't room for her (19.2(c)). Rule 20 covers boats sailing at it.
+  const o19 = same && ov && t > -30 ? obstruct19(race, A, B) : null;
+  if (o19 && !r20Need(race, A) && !r20Need(race, B)) {
+    const I = o19.I, O = o19.O;
+    if (!ps.r19 || ps.r19.inside !== I.id) {
+      const pushedIn = !prevOv && prevAst === I.id && shoreGap(race, O.x, O.y, o19.sh.side) < ROOM19;
+      ps.r19 = { inside: I.id, outside: O.id, ent: !pushedIn, t };
+    }
+  } else ps.r19 = null;
   // mark-room
   const mA = nextMark(race, A), mB = nextMark(race, B);
   if (ps.mr) {
@@ -1389,7 +1427,9 @@ function avoid(race, b, hD) {
     const ps = pairOf(race, b, o), fresh = ps.acq && ps.acq.by === b.id && t - ps.acq.t < grace15(race, o) + 0.5;
     const df = determineFault(race, b, o, true);
     const gaveYouTack = ps.r20 && ps.r20.hailed === b.id && ps.r20.reply === 'youtack' && t - ps.r20.replyT < 10;
-    if (fresh || df.fault === b || gaveYouTack) { kcOf.push(o); continue; }
+    // Rule 19: the outside boat gives the inside boat room at the shore; a boat that pushed in keeps clear.
+    const r19 = ps.r19 && ((ps.r19.ent && ps.r19.outside === b.id) || (!ps.r19.ent && ps.r19.inside === b.id));
+    if (fresh || df.fault === b || gaveYouTack || r19) { kcOf.push(o); continue; }
     rowOf.push(o);
     // A sailor with right of way lets you know about it.
     if (o.isPlayer && !o.ai && df.fault === o && t - (ai.lastHail || -1e9) > 7 && hyp(o, b) < 16) {
