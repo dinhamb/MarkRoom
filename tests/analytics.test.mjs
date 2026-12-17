@@ -60,3 +60,19 @@ test('Outback source and game stats obey aggregate retention',async()=>{
   await prune({ANALYTICS_DB:d});
   assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM daily_referrers').get().n,0);
 });
+
+ test('sailing and homepage sources are separate aggregate buckets; old clients remain supported',async()=>{
+ const d=db(),env={ANALYTICS_DB:d,ANALYTICS_DEFAULT_COUNTRIES:'AU'};
+ for(const [event,source] of [['home_view','google'],['game_open','markroom'],['game_open','reddit']]){
+ assert.equal(validate(payload(event,{source})),true);
+ assert.equal(validate(payload(event,{source:'https://private.example/path'})),false);
+ assert.equal(validate(payload(event,{source,session:'private'})),false);
+ assert.equal((await analyticsRoute(post(payload(event,{source}),'AU'),env)).status,204);
+ }
+ assert.equal((await analyticsRoute(post(payload('game_open'),'AU'),env)).status,204);
+ assert.equal((await analyticsRoute(post(payload('home_view',{source:'bing'}),'GB'),env)).status,204);
+ const rows=d.sqlite.prepare('SELECT game,source,n FROM daily_referrers ORDER BY game,source').all();
+ assert.deepEqual(rows.map(x=>[x.game,x.source,x.n]),[['markroom','markroom',1],['markroom','reddit',1],['markroom-home','google',1]]);
+ assert.equal(d.sqlite.prepare("SELECT n FROM daily_statistics WHERE event='game_open'").get().n,3);
+ assert.equal(d.sqlite.prepare('SELECT COUNT(*) n FROM events').get().n,0);
+ });
